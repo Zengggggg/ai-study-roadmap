@@ -133,7 +133,6 @@ def dependencies_template():
         {"LaunchTemplateData": {
             "ImageId": ref("EcsOptimizedAmi"),
             "InstanceType": ref("InstanceType"),
-            "CreditSpecification": {"CpuCredits": "standard"},
             "MetadataOptions": {"HttpTokens": "required", "HttpPutResponseHopLimit": 1},
             "IamInstanceProfile": {"Arn": attribute("InstanceProfile", "Arn")},
             "UserData": {"Fn::Base64": {"Fn::Sub": [DATA_HOST_BOOTSTRAP, {"VolumeId": data_volume}]}},
@@ -282,7 +281,7 @@ def dependencies_template():
             "WorkloadSecurityGroupId": {"Type": "AWS::EC2::SecurityGroup::Id"},
             "RabbitPasswordArn": {"Type": "String"},
             "ExistingDataVolumeId": {"Type": "String", "Default": "", "AllowedPattern": "vol-[a-f0-9]+|^$"},
-            "InstanceType": {"Type": "String", "Default": "t3.medium"},
+            "InstanceType": {"Type": "String", "Default": "c7i-flex.large"},
             "EcsOptimizedAmi": {
                 "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
                 "Default": "/aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id",
