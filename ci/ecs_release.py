@@ -75,6 +75,12 @@ REGISTER_FIELDS = {
 MANIFEST = ROOT / "release-images.json"
 PREVIOUS = ROOT / "previous-task-definitions.json"
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+GOOGLE_OAUTH_SECRET_KEYS = (
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "GOOGLE_TOKEN_ENCRYPTION_KEY",
+)
+GOOGLE_OAUTH_CALLBACK = "/api/v1/auth/google/callback"
 
 
 def sh(argv, *, capture=False, stdin=None, env=None):
@@ -362,7 +368,34 @@ def verify_rollout(cluster, revisions):
         time.sleep(10)
 
 
-def check_routes(base_url):
+def configure_google_oauth(container, secret_arn, base_url):
+    if not re.fullmatch(
+        r"arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@!-]+",
+        secret_arn,
+    ):
+        raise ValueError("GOOGLE_OAUTH_SECRET_ARN must be a full Secrets Manager ARN.")
+
+    redirect_name = "GOOGLE_OAUTH_REDIRECT_URI"
+    managed_names = (*GOOGLE_OAUTH_SECRET_KEYS, redirect_name)
+    previous_environment = container.get("environment", [])
+    previous_secrets = container.get("secrets", [])
+    environment = [
+        item for item in previous_environment if item["name"] not in managed_names
+    ]
+    environment.append({
+        "name": redirect_name,
+        "value": base_url + GOOGLE_OAUTH_CALLBACK,
+    })
+    secrets = [item for item in previous_secrets if item["name"] not in managed_names]
+    secrets.extend(
+        {"name": key, "valueFrom": f"{secret_arn}:{key}::"}
+        for key in GOOGLE_OAUTH_SECRET_KEYS
+    )
+    container.update(environment=environment, secrets=secrets)
+    return environment != previous_environment or secrets != previous_secrets
+
+
+def check_routes(base_url, *, require_google=False):
     routes = (
         ("/", "text/html"),
         ("/health/live", "status"),
@@ -379,7 +412,13 @@ def check_routes(base_url):
                         passed = (
                             body.get("status") == "ok"
                             if expectation == "status"
-                            else body.get("authenticated") is False
+                            else (
+                                body.get("authenticated") is False
+                                and (
+                                    not require_google
+                                    or body.get("google_configured") is True
+                                )
+                            )
                         )
                     if passed:
                         break
@@ -411,6 +450,7 @@ def deploy():
     templates = {}
     services = {}
     start_stopped = os.getenv("ECS_START_ZERO_SERVICES") == "true"
+    google_oauth_secret_arn = os.getenv("GOOGLE_OAUTH_SECRET_ARN", "").strip()
 
     for phase in PHASES:
         services.update(describe_services(cluster, phase))
@@ -445,6 +485,13 @@ def deploy():
         }
         templates[name] = describe_task_definition(task_definition)
 
+    identity_changed = False
+    if google_oauth_secret_arn:
+        identity_container = templates["identity-api"]["containerDefinitions"][0]
+        identity_changed = configure_google_oauth(
+            identity_container, google_oauth_secret_arn, base_url
+        )
+
     write_json(PREVIOUS, {"cluster": cluster, "services": previous})
     for name in API_SERVICES:
         template = copy.deepcopy(templates[name])
@@ -459,7 +506,8 @@ def deploy():
         for name, image in phase.items():
             template = templates[name]
             app = template["containerDefinitions"][0]
-            if app["image"] != images[image]:
+            configuration_changed = name == "identity-api" and identity_changed
+            if app["image"] != images[image] or configuration_changed:
                 app["image"] = images[image]
                 revision = register(template)
             else:
@@ -481,7 +529,7 @@ def deploy():
             revisions[name] = revision
         verify_rollout(cluster, revisions)
 
-    check_routes(base_url)
+    check_routes(base_url, require_google=bool(google_oauth_secret_arn))
 
 
 if __name__ == "__main__":

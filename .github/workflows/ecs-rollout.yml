@@ -37,6 +37,7 @@ jobs:
           ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
           ECS_SMOKE_BASE_URL: ${{ vars.ECS_SMOKE_BASE_URL }}
           ECS_START_ZERO_SERVICES: ${{ vars.ECS_START_ZERO_SERVICES }}
+          GOOGLE_OAUTH_SECRET_ARN: ${{ vars.GOOGLE_OAUTH_SECRET_ARN }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

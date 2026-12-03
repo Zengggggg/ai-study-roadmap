@@ -27,6 +27,33 @@ def test_aws_passes_payload_as_a_json_file(monkeypatch):
     assert not seen_files[0].exists()
 
 
+def test_google_oauth_uses_secret_references_and_keeps_other_settings():
+    arn = "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:oauth-Ab1234"
+    base_url = "https://staging.example.test"
+    database_url = {"name": "DATABASE_URL", "valueFrom": "database-secret"}
+    app_env = {"name": "APP_ENV", "value": "staging"}
+    container = {"environment": [app_env], "secrets": [database_url]}
+
+    assert release.configure_google_oauth(container, arn, base_url)
+    assert container["environment"] == [
+        app_env,
+        {
+            "name": "GOOGLE_OAUTH_REDIRECT_URI",
+            "value": base_url + "/api/v1/auth/google/callback",
+        },
+    ]
+    assert container["secrets"] == [
+        database_url,
+        {"name": "GOOGLE_OAUTH_CLIENT_ID", "valueFrom": f"{arn}:GOOGLE_OAUTH_CLIENT_ID::"},
+        {"name": "GOOGLE_OAUTH_CLIENT_SECRET", "valueFrom": f"{arn}:GOOGLE_OAUTH_CLIENT_SECRET::"},
+        {
+            "name": "GOOGLE_TOKEN_ENCRYPTION_KEY",
+            "valueFrom": f"{arn}:GOOGLE_TOKEN_ENCRYPTION_KEY::",
+        },
+    ]
+    assert not release.configure_google_oauth(container, arn, base_url)
+
+
 def test_failed_migration_blocks_all_service_updates(monkeypatch, tmp_path):
     monkeypatch.setenv("ECS_CLUSTER", "chatbot-staging")
     monkeypatch.setenv("ECS_SMOKE_BASE_URL", "https://staging.example.test")
