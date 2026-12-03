@@ -20,9 +20,18 @@ Tạo các stack theo cấu hình của môi trường.
 - [HTTPS staging](../infrastructure/aws/staging-edge.yaml) tạo CloudFront và
   ALB nội bộ. Dùng `StagingBaseUrl` cho `ECS_SMOKE_BASE_URL` và gắn target group
   từ `GatewayTargetGroupArn` vào ECS service `gateway`.
+- [Database staging](../infrastructure/aws/staging-databases.yaml) dùng RDS
+  private để tạo database riêng cho từng service. Chạy tác vụ
+  `BootstrapTaskDefinitionArn` một lần trong private subnet trước khi rollout.
+- `python ci/staging_workloads.py` xuất mẫu ECS service và bucket S3 private.
+  `python ci/staging_dependencies.py` xuất mẫu RabbitMQ, Redis và Qdrant chạy
+  trên một ECS container instance private, dùng EBS cho dữ liệu RabbitMQ và
+  Qdrant. Các ECS app service chạy trên Fargate.
 
-Chuẩn bị các database ứng dụng, broker, cache, object storage và ECS service
-theo bảng hạ tầng trước khi bật workflow rollout.
+Tạo stack workload với `InitialDesiredCount=0`, dùng các output
+`NamespaceArn` và `RabbitPasswordArn` cho stack dependency. Cập nhật stack
+IAM với `ExecutionRoleArn` và `KnowledgeRoleArn` để nhận `StagingRoleArn`.
+Bật workflow rollout sau khi tác vụ bootstrap và service dependency đã chạy.
 
 ## Kết nối GitHub Actions với AWS
 
