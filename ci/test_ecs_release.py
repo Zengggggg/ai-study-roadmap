@@ -1,0 +1,146 @@
+import json
+
+import ecs_release as release
+import pytest
+
+
+def test_failed_migration_blocks_all_service_updates(monkeypatch, tmp_path):
+    monkeypatch.setenv("ECS_CLUSTER", "chatbot-staging")
+    monkeypatch.setenv("ECS_SMOKE_BASE_URL", "https://staging.example.test")
+    monkeypatch.setattr(release, "PREVIOUS", tmp_path / "previous.json")
+    monkeypatch.setattr(
+        release, "deployment_images", lambda: {image: image for image in release.IMAGES}
+    )
+    monkeypatch.setattr(
+        release,
+        "describe_services",
+        lambda _cluster, names: {
+            name: {
+                "serviceName": name,
+                "taskDefinition": f"{name}:1",
+                "desiredCount": 1,
+                "deploymentController": {"type": "ECS"},
+                "deploymentConfiguration": {
+                    "deploymentCircuitBreaker": {"enable": True, "rollback": True}
+                },
+                "networkConfiguration": {
+                    "awsvpcConfiguration": {"subnets": ["subnet-1"]}
+                },
+            }
+            for name in names
+        },
+    )
+    monkeypatch.setattr(
+        release, "describe_task_definition", lambda _arn: {"containerDefinitions": [{}]}
+    )
+    mutations = []
+    monkeypatch.setattr(release, "aws", lambda *args: mutations.append(args))
+
+    def fail_migration(_cluster, _service, _template, _commands):
+        raise RuntimeError("migration failed")
+
+    monkeypatch.setattr(release, "migrate", fail_migration)
+    with pytest.raises(RuntimeError, match="migration failed"):
+        release.deploy()
+
+    assert not mutations
+    previous = json.loads(release.PREVIOUS.read_text(encoding="utf-8"))
+    assert previous["services"].keys() == release.WORKLOADS.keys()
+
+
+def test_stable_waiter_does_not_treat_ecs_rollback_as_success(monkeypatch):
+    calls = []
+    monkeypatch.setattr(release, "aws", lambda *args: calls.append(args))
+    monkeypatch.setattr(
+        release,
+        "describe_services",
+        lambda _cluster, _revisions: {
+            "booking-api": {
+                "taskDefinition": "booking-api:1",
+                "desiredCount": 1,
+                "runningCount": 1,
+                "deployments": [
+                    {
+                        "status": "PRIMARY",
+                        "taskDefinition": "booking-api:1",
+                        "rolloutState": "COMPLETED",
+                    }
+                ],
+            }
+        },
+    )
+    with pytest.raises(RuntimeError, match="did not stabilize on booking-api:2"):
+        release.verify_rollout("staging", {"booking-api": "booking-api:2"})
+
+    assert calls == [
+        (
+            "ecs",
+            "wait",
+            "services-stable",
+            "--cluster",
+            "staging",
+            "--services",
+            "booking-api",
+        )
+    ]
+
+
+def test_failed_image_scan_never_pushes_image_or_emits_release(monkeypatch, tmp_path):
+    monkeypatch.setattr(release, "MANIFEST", tmp_path / "release.json")
+    monkeypatch.setattr(
+        release,
+        "release_coordinates",
+        lambda: (
+            "a" * 40,
+            "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com",
+            "chatbot",
+        ),
+    )
+    monkeypatch.setattr(
+        release, "IMAGES", {"booking-service": "services/booking-service/Dockerfile"}
+    )
+    monkeypatch.setattr(release, "tagged_digest", lambda *_: None)
+    calls = []
+
+    def fake_shell(argv, **_kwargs):
+        calls.append(argv[:2])
+        if argv[0] == "trivy":
+            raise RuntimeError("critical vulnerability detected")
+        return ""
+
+    monkeypatch.setattr(release, "sh", fake_shell)
+    with pytest.raises(RuntimeError, match="critical vulnerability"):
+        release.publish()
+
+    assert ["docker", "build"] in calls
+    assert ["docker", "push"] not in calls
+    assert not release.MANIFEST.exists()
+
+
+def test_staging_and_production_reject_mismatched_release_artifact(
+    monkeypatch, tmp_path
+):
+    registry = "123456789012.dkr.ecr.ap-southeast-1.amazonaws.com"
+    manifest = tmp_path / "release.json"
+    monkeypatch.setattr(release, "MANIFEST", manifest)
+    monkeypatch.setattr(
+        release, "release_coordinates", lambda: ("a" * 40, registry, "chatbot")
+    )
+    data = {
+        "commit": "a" * 40,
+        "images": {
+            name: f"{registry}/chatbot/{name}@sha256:{'b' * 64}"
+            for name in release.IMAGES
+        },
+    }
+    release.write_json(manifest, data)
+    assert release.deployment_images() == data["images"]
+
+    data["images"]["booking-service"] = (
+        f"{registry}/chatbot/ticket-service@sha256:{'b' * 64}"
+    )
+    release.write_json(manifest, data)
+    with pytest.raises(
+        RuntimeError, match="Unexpected image reference for booking-service"
+    ):
+        release.deployment_images()

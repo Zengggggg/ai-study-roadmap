@@ -1,0 +1,15 @@
+{
+  "verified": true,
+  "dataset_id": "aff5a5a0-ad28-4468-8f0a-48af83766cfd",
+  "dataset_name": "fpt-customer-chatbot-vi-c690e502a0b8",
+  "dataset_url": "https://smith.langchain.com/o/1e1005f3-37fd-4bbf-bbe1-99137511b6e9/datasets/aff5a5a0-ad28-4468-8f0a-48af83766cfd",
+  "experiment_id": "3ea9cbff-b888-44e1-a75a-195cf2172e43",
+  "experiment_name": "fpt-customer-chatbot-live-20261002T023441Z-8727d4",
+  "experiment_project_url": "https://smith.langchain.com/o/1e1005f3-37fd-4bbf-bbe1-99137511b6e9/projects/p/3ea9cbff-b888-44e1-a75a-195cf2172e43",
+  "experiment_url": "https://smith.langchain.com/o/1e1005f3-37fd-4bbf-bbe1-99137511b6e9/datasets/aff5a5a0-ad28-4468-8f0a-48af83766cfd/compare?selectedSessions=3ea9cbff-b888-44e1-a75a-195cf2172e43",
+  "examples": 76,
+  "runs": 76,
+  "status_feedback_count": 152,
+  "report_fingerprint": "368a1daed71f817d30d3a794bd1510faaa03a8ed8af1f2eda464f046eedf8dab",
+  "published_at": "2026-10-02T03:00:59.793944+00:00"
+}

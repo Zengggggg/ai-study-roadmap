@@ -1,0 +1,5 @@
+name = "booking-service"
+entrypoint = "app.main:app"
+database = "booking_db"
+worker = true
+worker_entrypoint = "app.worker"

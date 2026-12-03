@@ -1,0 +1,40 @@
+asyncapi: 3.0.0
+info:
+  title: AI Assistant domain messaging
+  version: 1.0.0
+defaultContentType: application/json
+servers:
+  local:
+    host: rabbitmq:5672
+    protocol: amqp
+channels:
+  agentRunRequested:
+    address: agent.run.requested
+    messages:
+      agentRunRequested:
+        $ref: '#/components/messages/Envelope'
+  agentResumeRequested:
+    address: agent.resume.requested
+    messages:
+      agentResumeRequested:
+        $ref: '#/components/messages/Envelope'
+  ticketCreateRequested:
+    address: ticket.create.requested
+    messages:
+      ticketCreateRequested:
+        $ref: '#/components/messages/Envelope'
+  bookingCreateRequested:
+    address: booking.create.requested
+    messages:
+      bookingCreateRequested:
+        $ref: '#/components/messages/Envelope'
+  knowledgeIngestRequested:
+    address: knowledge.ingest.requested
+    messages:
+      knowledgeIngestRequested:
+        $ref: '#/components/messages/Envelope'
+components:
+  messages:
+    Envelope:
+      payload:
+        $ref: './schemas/message-envelope.schema.json'

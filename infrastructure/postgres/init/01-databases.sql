@@ -1,0 +1,3 @@
+-- Intentionally contains no credentials.
+-- Compose mounts deploy/postgres/init-microservices.sh, which binds passwords
+-- from environment variables through psql variables.

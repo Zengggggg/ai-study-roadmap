@@ -1,0 +1,5 @@
+name = "ticket-service"
+entrypoint = "app.main:app"
+database = "ticket_db"
+worker = true
+worker_entrypoint = "app.worker"

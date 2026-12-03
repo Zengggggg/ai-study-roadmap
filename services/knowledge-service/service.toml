@@ -1,0 +1,5 @@
+name = "knowledge-service"
+entrypoint = "app.main:app"
+database = "knowledge_db"
+worker = true
+worker_entrypoint = "app.worker"

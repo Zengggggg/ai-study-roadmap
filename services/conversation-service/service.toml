@@ -1,0 +1,5 @@
+name = "conversation-service"
+entrypoint = "app.main:app"
+database = "conversation_db"
+worker = true
+worker_entrypoint = "app.worker"

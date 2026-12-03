@@ -1,0 +1,119 @@
+stages: [test, build, deploy]
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+
+.python-tests:
+  stage: test
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58
+  variables:
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.uv-cache"
+    UV_LINK_MODE: copy
+
+backend:
+  extends: .python-tests
+  parallel:
+    matrix:
+      - PROJECT_DIR:
+          - gateway
+          - services/identity-service
+          - services/conversation-service
+          - services/agent-service
+          - services/ticket-service
+          - services/booking-service
+          - services/knowledge-service
+  variables:
+    DATABASE_URL: postgresql+asyncpg://ci:ci@127.0.0.1:5432/ci
+    INTERNAL_SERVICE_TOKEN: ci-only-not-a-deployment-credential
+  cache:
+    key: "uv-$CI_JOB_NAME_SLUG"
+    paths: [.uv-cache/]
+  script:
+    - cd "$PROJECT_DIR"
+    - uv sync --locked --extra dev
+    - uv run --no-sync python -m pytest -q tests
+
+architecture-and-release:
+  extends: .python-tests
+  script:
+    - uvx --from pytest==8.4.2 pytest -q tests/architecture ci/test_ecs_release.py
+
+frontend:
+  stage: test
+  image: node:22-alpine
+  cache:
+    key:
+      files: [frontend/package-lock.json]
+    paths: [frontend/.npm-cache/]
+  script:
+    - cd frontend
+    - npm ci --cache .npm-cache --prefer-offline
+    - npm run build
+
+.aws-job:
+  interruptible: false
+  id_tokens:
+    AWS_OIDC_TOKEN:
+      aud: sts.amazonaws.com
+  before_script:
+    - source ci/aws-auth.sh
+
+publish-images:
+  extends: .aws-job
+  tags: [aws-deploy, aws-build]
+  stage: build
+  timeout: 95m
+  resource_group: ecs-image-publish
+  environment:
+    name: build
+    action: prepare
+  rules:
+    - if: '$ECS_PIPELINE_ENABLED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - python3 ci/ecs_release.py publish
+  artifacts:
+    expire_in: 30 days
+    paths: [release-images.json]
+
+.deploy-ecs:
+  extends: .aws-job
+  stage: deploy
+  timeout: 60m
+  script:
+    - python3 ci/ecs_release.py deploy
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths: [previous-task-definitions.json]
+
+deploy-staging:
+  extends: .deploy-ecs
+  tags: [aws-deploy, aws-staging]
+  needs:
+    - job: publish-images
+      artifacts: true
+  environment:
+    name: staging
+  resource_group: ecs-staging
+  rules:
+    - if: '$ECS_PIPELINE_ENABLED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+
+deploy-production:
+  extends: .deploy-ecs
+  tags: [aws-deploy, aws-production]
+  needs:
+    - job: publish-images
+      artifacts: true
+    - job: deploy-staging
+      artifacts: false
+  environment:
+    name: production
+  resource_group: ecs-production
+  rules:
+    - if: '$ECS_PIPELINE_ENABLED == "true" && $ECS_PRODUCTION_ENABLED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: false

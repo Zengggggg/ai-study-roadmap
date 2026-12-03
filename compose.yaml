@@ -1,0 +1,421 @@
+x-service: &service
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+  networks: [private]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+    interval: 10s
+    timeout: 3s
+    retries: 10
+
+x-runtime-env: &runtime-env
+  APP_ENV: development
+  DEPLOYMENT_MODE: distributed
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
+  RABBITMQ_URL: amqp://app:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672/app
+  REDIS_URL: redis://redis:6379/0
+  JWT_ISSUER: http://identity_service:8000
+  JWT_AUDIENCE: assistant-api
+  JWKS_URL: http://identity_service:8000/.well-known/jwks.json
+
+x-object-storage-image: &object-storage-image
+  image: ai-study-roadmap/minio:RELEASE.2025-09-07T16-13-09Z
+  build:
+    context: .
+    dockerfile: infrastructure/object-storage/Dockerfile
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: platform_admin
+      POSTGRES_PASSWORD: ${PLATFORM_DB_ADMIN_PASSWORD:?set PLATFORM_DB_ADMIN_PASSWORD in .env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env}
+      CONVERSATION_DB_PASSWORD: ${CONVERSATION_DB_PASSWORD:?set CONVERSATION_DB_PASSWORD in .env}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD:?set AGENT_DB_PASSWORD in .env}
+      TICKET_DB_PASSWORD: ${TICKET_DB_PASSWORD:?set TICKET_DB_PASSWORD in .env}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?set BOOKING_DB_PASSWORD in .env}
+      KNOWLEDGE_DB_PASSWORD: ${KNOWLEDGE_DB_PASSWORD:?set KNOWLEDGE_DB_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init-microservices.sh:/docker-entrypoint-initdb.d/01-microservices.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform_admin -d platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [private, db_access]
+
+  rabbitmq:
+    image: rabbitmq:4.1.8-management-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/usr/local/bin/bootstrap-rabbitmq.sh"]
+    command: ["rabbitmq-server"]
+    environment:
+      RABBITMQ_DEFAULT_USER: app
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+      RABBITMQ_DEFAULT_VHOST: app
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./infrastructure/rabbitmq/bootstrap-rabbitmq.sh:/usr/local/bin/bootstrap-rabbitmq.sh:ro
+      - ./infrastructure/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infrastructure/rabbitmq/definitions.json:/etc/rabbitmq/definitions.template.json:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "rabbitmq-diagnostics -q ping && /opt/rabbitmq/sbin/rabbitmqctl authenticate_user app \"$${RABBITMQ_DEFAULT_PASS}\" >/dev/null",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks: [private]
+
+  redis:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.4
+    restart: unless-stopped
+    volumes: ["qdrant_data:/qdrant/storage"]
+    networks: [private]
+
+  object_storage:
+    <<: *object-storage-image
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes: ["object_storage_data:/data"]
+    networks:
+      private:
+        aliases: [object-storage]
+
+  object_storage_setup:
+    <<: *object-storage-image
+    restart: "no"
+    depends_on:
+      object_storage: {condition: service_healthy}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      MINIO_KNOWLEDGE_ACCESS_KEY: ${MINIO_KNOWLEDGE_ACCESS_KEY:?set MINIO_KNOWLEDGE_ACCESS_KEY in .env}
+      MINIO_KNOWLEDGE_SECRET_KEY: ${MINIO_KNOWLEDGE_SECRET_KEY:?set MINIO_KNOWLEDGE_SECRET_KEY in .env}
+    volumes:
+      - ./infrastructure/object-storage/knowledge-policy.json:/config/knowledge-policy.json:ro
+    healthcheck: {disable: true}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        until mc alias set local http://object-storage:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 2; done
+        mc mb --ignore-existing local/knowledge-documents
+        mc admin user add local "$$MINIO_KNOWLEDGE_ACCESS_KEY" "$$MINIO_KNOWLEDGE_SECRET_KEY" || true
+        mc admin policy create local knowledge-documents /config/knowledge-policy.json || true
+        mc admin policy attach local knowledge-documents --user "$$MINIO_KNOWLEDGE_ACCESS_KEY"
+    networks: [private]
+
+  identity_service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/identity-service/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    networks: [private, provider_egress]
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: identity-service
+      DATABASE_URL: postgresql+psycopg://identity_user:${IDENTITY_DB_PASSWORD}@postgres:5432/identity_db
+
+  conversation_service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/conversation-service/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: conversation-service
+      DATABASE_URL: postgresql+psycopg://conversation_user:${CONVERSATION_DB_PASSWORD}@postgres:5432/conversation_db
+
+  agent_service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/agent-service/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    networks: [private, provider_egress]
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: agent-service
+      DATABASE_URL: postgresql+psycopg://agent_user:${AGENT_DB_PASSWORD}@postgres:5432/agent_db
+      KNOWLEDGE_SERVICE_URL: http://knowledge_service:8000
+      TICKET_SERVICE_URL: http://ticket_service:8000
+      BOOKING_SERVICE_URL: http://booking_service:8000
+
+  ticket_service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/ticket-service/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: ticket-service
+      DATABASE_URL: postgresql+psycopg://ticket_user:${TICKET_DB_PASSWORD}@postgres:5432/ticket_db
+
+  booking_service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/booking-service/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    networks: [private, provider_egress]
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: booking-service
+      DATABASE_URL: postgresql+psycopg://booking_user:${BOOKING_DB_PASSWORD}@postgres:5432/booking_db
+
+  knowledge_service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/knowledge-service/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    networks: [private, provider_egress]
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: knowledge-service
+      DATABASE_URL: postgresql+psycopg://knowledge_user:${KNOWLEDGE_DB_PASSWORD}@postgres:5432/knowledge_db
+      QDRANT_URL: http://qdrant:6333
+      OBJECT_STORAGE_ENDPOINT: http://object-storage:9000
+      OBJECT_STORAGE_ACCESS_KEY: ${MINIO_KNOWLEDGE_ACCESS_KEY}
+      OBJECT_STORAGE_SECRET_KEY: ${MINIO_KNOWLEDGE_SECRET_KEY}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      qdrant: {condition: service_started}
+      object_storage: {condition: service_started}
+      object_storage_setup: {condition: service_completed_successfully}
+
+  api_gateway:
+    <<: *service
+    networks:
+      private:
+        aliases: [api-gateway]
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile.api
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: api-gateway
+      IDENTITY_SERVICE_URL: http://identity_service:8000
+      ORCHESTRATOR_SERVICE_URL: http://conversation_service:8000
+      TICKET_SERVICE_URL: http://ticket_service:8000
+      BOOKING_SERVICE_URL: http://booking_service:8000
+      KNOWLEDGE_SERVICE_URL: http://knowledge_service:8000
+    depends_on:
+      redis: {condition: service_healthy}
+      identity_service: {condition: service_healthy}
+      conversation_service: {condition: service_healthy}
+      ticket_service: {condition: service_healthy}
+      booking_service: {condition: service_healthy}
+      knowledge_service: {condition: service_healthy}
+
+  conversation_outbox:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/conversation-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.infrastructure.messaging.outbox"]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: conversation-service
+      DATABASE_URL: postgresql+psycopg://conversation_user:${CONVERSATION_DB_PASSWORD}@postgres:5432/conversation_db
+
+  conversation_event_worker:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/conversation-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.worker"]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: conversation-service
+      DATABASE_URL: postgresql+psycopg://conversation_user:${CONVERSATION_DB_PASSWORD}@postgres:5432/conversation_db
+
+  agent_worker:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/agent-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.worker"]
+    networks: [private, provider_egress]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: agent-service
+      DATABASE_URL: postgresql+psycopg://agent_user:${AGENT_DB_PASSWORD}@postgres:5432/agent_db
+      KNOWLEDGE_SERVICE_URL: http://knowledge_service:8000
+      TICKET_SERVICE_URL: http://ticket_service:8000
+      BOOKING_SERVICE_URL: http://booking_service:8000
+
+  agent_outbox:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/agent-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.infrastructure.messaging.outbox"]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: agent-service
+      DATABASE_URL: postgresql+psycopg://agent_user:${AGENT_DB_PASSWORD}@postgres:5432/agent_db
+
+  ticket_outbox:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/ticket-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.infrastructure.messaging.outbox"]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: ticket-service
+      DATABASE_URL: postgresql+psycopg://ticket_user:${TICKET_DB_PASSWORD}@postgres:5432/ticket_db
+
+  ticket_worker:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/ticket-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.worker"]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: ticket-service
+      DATABASE_URL: postgresql+psycopg://ticket_user:${TICKET_DB_PASSWORD}@postgres:5432/ticket_db
+
+  booking_outbox:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/booking-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.infrastructure.messaging.outbox"]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: booking-service
+      DATABASE_URL: postgresql+psycopg://booking_user:${BOOKING_DB_PASSWORD}@postgres:5432/booking_db
+
+  booking_worker:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/booking-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.worker"]
+    networks: [private, provider_egress]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: booking-service
+      DATABASE_URL: postgresql+psycopg://booking_user:${BOOKING_DB_PASSWORD}@postgres:5432/booking_db
+
+  knowledge_outbox:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/knowledge-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.infrastructure.messaging.outbox"]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: knowledge-service
+      DATABASE_URL: postgresql+psycopg://knowledge_user:${KNOWLEDGE_DB_PASSWORD}@postgres:5432/knowledge_db
+
+  knowledge_worker:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/knowledge-service/Dockerfile
+    profiles: ["workers"]
+    command: ["python", "-m", "app.worker"]
+    networks: [private, provider_egress]
+    healthcheck: {disable: true}
+    environment:
+      <<: *runtime-env
+      SERVICE_NAME: knowledge-service
+      DATABASE_URL: postgresql+psycopg://knowledge_user:${KNOWLEDGE_DB_PASSWORD}@postgres:5432/knowledge_db
+      QDRANT_URL: http://qdrant:6333
+      OBJECT_STORAGE_ENDPOINT: http://object-storage:9000
+      OBJECT_STORAGE_ACCESS_KEY: ${MINIO_KNOWLEDGE_ACCESS_KEY}
+      OBJECT_STORAGE_SECRET_KEY: ${MINIO_KNOWLEDGE_SECRET_KEY}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      qdrant: {condition: service_started}
+      object_storage_setup: {condition: service_completed_successfully}
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    networks: [private]
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    ports: ["3000:8080"]
+    depends_on:
+      api_gateway: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+    networks: [private, edge]
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  qdrant_data:
+  object_storage_data:
+
+networks:
+  private:
+    internal: true
+  db_access:
+  edge:
+  provider_egress:

@@ -1,0 +1,5 @@
+name = "agent-service"
+entrypoint = "app.main:app"
+database = "agent_db"
+worker = true
+worker_entrypoint = "app.worker"

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Trợ lý FPT đa tác vụ cho chính sách, hỗ trợ IT, ticket và phòng họp." />
+    <meta name="theme-color" content="#0b1f3a" />
+    <title>FPT Assist</title>
+    <link rel="stylesheet" href="/static/styles.css?v=admin-dashboard-redirect-20261023" />
+  </head>
+  <body class="auth-pending">
+    <div class="auth-loading-screen" id="auth-loading" role="status" aria-live="polite">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <strong>FPT Assist</strong>
+      <small>Đang kiểm tra phiên đăng nhập…</small>
+    </div>
+    <div class="app-shell" id="app-shell" inert aria-hidden="true">
+      <aside class="sidebar" aria-label="Điều hướng trợ lý">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div>
+            <strong>FPT Assist</strong>
+            <span>Customer Operations</span>
+          </div>
+        </div>
+
+        <button class="new-chat-button" id="new-chat-button" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+          Cuộc trò chuyện mới
+        </button>
+
+        <nav class="agent-nav" aria-label="Các agent chuyên trách">
+          <p class="eyebrow">Đội ngũ hỗ trợ</p>
+          <button class="agent-item is-active" type="button" data-prompt="Xin chào, bạn có thể giúp gì cho tôi?">
+            <span class="agent-icon primary-icon">AI</span>
+            <span><strong>Primary</strong><small>Điều phối yêu cầu</small></span>
+            <span class="agent-dot"></span>
+          </button>
+          <button class="agent-item" type="button" data-prompt="Chính sách bảo vệ dữ liệu cá nhân của FPT là gì?">
+            <span class="agent-icon faq-icon">FAQ</span>
+            <span><strong>Chính sách</strong><small>Tra cứu PDF nội bộ</small></span>
+          </button>
+          <button class="agent-item" type="button" data-prompt="Tôi muốn tạo một ticket hỗ trợ.">
+            <span class="agent-icon ticket-icon">#</span>
+            <span><strong>Ticket</strong><small>Tạo và theo dõi phiếu</small></span>
+          </button>
+          <button class="agent-item" type="button" data-prompt="Máy tính của tôi không kết nối được VPN.">
+            <span class="agent-icon it-icon">IT</span>
+            <span><strong>IT Support</strong><small>Chẩn đoán sự cố</small></span>
+          </button>
+          <button class="agent-item" type="button" data-prompt="Tôi muốn đặt phòng họp.">
+            <span class="agent-icon booking-icon">⌁</span>
+            <span><strong>Booking</strong><small>Quản lý lịch phòng</small></span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="secure-note">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.8 2.9 8 7 10 4.1-2 7-5.2 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></svg>
+            <span><strong>Phiên riêng tư</strong><small>Thông tin được bảo vệ</small></span>
+          </div>
+          <button class="profile-button" id="profile-button" type="button" aria-label="Cập nhật hồ sơ">
+            <span class="avatar" id="profile-avatar">U</span>
+            <span><strong id="profile-name">Chưa thiết lập</strong><small id="profile-email">Nhấn để đăng nhập phiên</small></span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" /></svg>
+          </button>
+        </div>
+      </aside>
+
+      <main class="chat-workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Trợ lý đang hoạt động</p>
+            <h1><span class="status-pulse"></span><span id="active-agent-label">Primary Assistant</span></h1>
+          </div>
+          <div class="topbar-actions">
+            <span class="conversation-status" id="conversation-status">Sẵn sàng</span>
+            <button class="icon-button mobile-new-chat" id="mobile-new-chat" type="button" aria-label="Tạo cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          </div>
+        </header>
+
+        <section class="conversation" id="conversation" aria-live="polite" aria-label="Nội dung hội thoại">
+          <div class="welcome" id="welcome">
+            <div class="welcome-orbit" aria-hidden="true">
+              <span class="orbit-core">AI</span><i></i><i></i><i></i><i></i>
+            </div>
+            <p class="eyebrow">Một điểm chạm, bốn chuyên gia</p>
+            <h2>Xin chào, tôi có thể giúp gì cho bạn?</h2>
+            <p>Tra cứu chính sách, xử lý ticket, khắc phục sự cố IT hoặc ghi nhận lịch phòng họp trong một cuộc hội thoại.</p>
+            <div class="quick-grid" aria-label="Gợi ý câu hỏi">
+              <button type="button" data-prompt="Chính sách bảo vệ dữ liệu cá nhân của nhân viên là gì?">
+                <span class="quick-icon faq-icon">FAQ</span>
+                <span><strong>Tra cứu chính sách</strong><small>Hỏi từ tài liệu PDF nội bộ</small></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+              <button type="button" data-prompt="Tôi muốn tạo ticket về lỗi VPN.">
+                <span class="quick-icon ticket-icon">#</span>
+                <span><strong>Tạo ticket hỗ trợ</strong><small>Ghi nhận và theo dõi yêu cầu</small></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+              <button type="button" data-prompt="Máy tính Windows của tôi không kết nối được VPN.">
+                <span class="quick-icon it-icon">IT</span>
+                <span><strong>Khắc phục sự cố IT</strong><small>Tìm hướng dẫn từ nguồn tin cậy</small></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+              <button type="button" data-prompt="Tôi muốn đặt phòng họp vào ngày mai.">
+                <span class="quick-icon booking-icon">⌁</span>
+                <span><strong>Đặt phòng họp</strong><small>Ghi nhận hoặc thay đổi lịch</small></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="message-list" id="message-list"></div>
+        </section>
+
+        <footer class="composer-wrap">
+          <form class="composer" id="message-form">
+            <label class="sr-only" for="message-input">Nhập câu hỏi</label>
+            <textarea id="message-input" rows="1" maxlength="10000" placeholder="Nhập yêu cầu của bạn..." autocomplete="off"></textarea>
+            <button class="send-button" id="send-button" type="submit" aria-label="Gửi tin nhắn" title="Gửi tin nhắn">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z" /><path d="m12 13 7-8" /></svg>
+            </button>
+          </form>
+          <p>Enter để gửi · Shift + Enter để xuống dòng · AI có thể mắc lỗi, hãy kiểm tra nguồn</p>
+        </footer>
+      </main>
+
+      <aside class="inspector" aria-label="Chi tiết phản hồi">
+        <section>
+          <div class="section-heading">
+            <div><p class="eyebrow">Ngữ cảnh</p><h2>Nguồn tham khảo</h2></div>
+            <span class="count-badge" id="source-count">0</span>
+          </div>
+          <div class="empty-panel" id="source-empty">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z" /><path d="M8 20a3 3 0 0 1 3-3h8M9 8h6M9 12h5" /></svg>
+            <strong>Chưa có nguồn</strong>
+            <p>Nguồn PDF hoặc web sẽ xuất hiện sau khi agent tra cứu.</p>
+          </div>
+          <div class="source-list" id="source-list"></div>
+        </section>
+        <section class="action-section">
+          <div class="section-heading"><div><p class="eyebrow">Kết quả</p><h2>Hành động gần nhất</h2></div></div>
+          <div class="empty-panel compact" id="action-empty"><p>Chưa có ticket hoặc booking nào được thực hiện.</p></div>
+          <div class="action-list" id="action-list"></div>
+        </section>
+        <div class="inspector-help">
+          <span>?</span>
+          <div><strong>Cần câu trả lời tốt hơn?</strong><p>Mô tả thiết bị, lỗi hoặc chính sách cụ thể để agent tìm đúng ngữ cảnh.</p></div>
+        </div>
+      </aside>
+    </div>
+
+    <dialog class="profile-dialog" id="profile-dialog">
+      <div class="profile-panel">
+        <div class="dialog-mark">ID</div>
+        <p class="eyebrow">Tài khoản và lịch</p>
+        <h2>Tài khoản của bạn</h2>
+        <p id="auth-description">Đăng nhập để bảo vệ ticket, booking và kết nối Google Calendar của riêng bạn.</p>
+
+        <section id="signed-out-panel" class="auth-panel">
+          <div class="auth-tabs" role="tablist" aria-label="Chọn hình thức xác thực">
+            <button class="auth-tab is-active" id="login-tab" type="button" role="tab" aria-selected="true">Đăng nhập</button>
+            <button class="auth-tab" id="register-tab" type="button" role="tab" aria-selected="false">Đăng ký</button>
+          </div>
+
+          <form class="password-auth-form" id="password-login-form">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="320" placeholder="ban@congty.com" />
+            <label for="login-password">Mật khẩu</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128" />
+            <button class="primary-button auth-submit" type="submit">Đăng nhập</button>
+          </form>
+
+          <form class="password-auth-form" id="password-register-form" hidden>
+            <label for="register-name">Họ tên <span>(không bắt buộc)</span></label>
+            <input id="register-name" name="display_name" type="text" autocomplete="name" maxlength="200" placeholder="Nguyễn Văn A" />
+            <label for="register-email">Email</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="320" placeholder="ban@congty.com" />
+            <label for="register-password">Mật khẩu</label>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="password-hint" />
+            <small class="password-hint" id="password-hint">Từ 8 ký tự, có ít nhất một chữ cái và một chữ số.</small>
+            <label for="register-password-confirm">Nhập lại mật khẩu</label>
+            <input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" required minlength="8" maxlength="128" />
+            <button class="primary-button auth-submit" type="submit">Tạo tài khoản</button>
+          </form>
+
+          <div class="auth-divider"><span>hoặc</span></div>
+          <a class="google-button" id="google-login" href="/api/v1/auth/google/login">
+            <span aria-hidden="true">G</span>
+            Đăng nhập bằng Google
+          </a>
+          <small>Google chỉ cung cấp thông tin cơ bản để nhận diện tài khoản.</small>
+        </section>
+
+        <section id="signed-in-panel" class="auth-panel" hidden>
+          <div class="account-summary">
+            <span class="account-avatar" id="account-avatar">U</span>
+            <span><strong id="account-name"></strong><small id="account-email"></small></span>
+          </div>
+          <div class="calendar-connection">
+            <div>
+              <strong>Google Calendar</strong>
+              <small id="calendar-status">Chưa kết nối</small>
+            </div>
+            <a class="primary-button compact" id="calendar-connect" href="/api/v1/auth/google/calendar/connect">Kết nối</a>
+            <button class="secondary-button compact" id="calendar-disconnect" type="button" hidden>Ngắt kết nối</button>
+          </div>
+          <a class="admin-entry" id="admin-link" href="/admin" hidden>
+            <strong>Trang quản trị</strong>
+            <small>Quản lý người dùng, ticket và booking</small>
+          </a>
+        </section>
+
+        <p class="form-error" id="profile-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="secondary-button" id="profile-cancel" type="button" hidden>Đóng</button>
+          <button class="secondary-button" id="logout-button" type="button" hidden>Đăng xuất</button>
+        </div>
+      </div>
+    </dialog>
+
+    <template id="typing-template">
+      <div class="message-row assistant-row typing-row">
+        <span class="message-avatar">AI</span>
+        <div class="message-card"><div class="typing-dots"><i></i><i></i><i></i></div><span>Đang xử lý yêu cầu</span></div>
+      </div>
+    </template>
+
+    <script src="/static/app.js?v=admin-dashboard-redirect-20261023" defer></script>
+  </body>
+</html>

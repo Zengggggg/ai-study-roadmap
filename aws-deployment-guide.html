@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Triển khai FPT Customer Chatbot trên AWS</title>
+  <style>
+    :root{color-scheme:light;--bg:#f3f6f8;--paper:#fff;--ink:#14283b;--muted:#45596b;--line:#d3dee6;--accent:#075e56;--wash:#e8f4ef;--hero:#142c40;--light:#e6efef;--code:#14283b;--code-ink:#ecf4ff;--focus:#0767b2}
+    *{box-sizing:border-box}
+    html{scroll-padding-top:1rem}
+    body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.65 "Segoe UI",system-ui,sans-serif}
+    a{color:var(--accent);text-underline-offset:.17em;overflow-wrap:anywhere}
+    :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+    .skip{position:absolute;left:1rem;top:-6rem;padding:.75rem;background:var(--paper);z-index:2}
+    .skip:focus{top:.75rem}
+    .wrap{max-width:84rem;margin:auto;padding-inline:clamp(1rem,4vw,3rem)}
+    header{background:var(--hero);color:white;padding-block:clamp(2.5rem,7vw,5rem)}
+    header p{color:var(--light);max-width:65ch;margin:.8rem 0 0}
+    .eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+    h1,h2,h3,h4{line-height:1.2;text-wrap:balance}
+    h1{font-size:clamp(2.05rem,5.8vw,4.35rem);letter-spacing:-.045em;margin:.35rem 0 0;max-width:21ch}
+    h2{font-size:clamp(1.55rem,3vw,2.18rem);letter-spacing:-.022em;margin:0 0 1rem}
+    h3{font-size:1.21rem;margin:1.7rem 0 .5rem}
+    h4{margin:1rem 0 .4rem}
+    p,ol,ul{margin:.6rem 0 1rem}
+    li+li{margin-top:.4rem}
+    ol,ul{padding-inline-start:1.4rem}
+    .layout{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:clamp(1.4rem,4vw,3.4rem);align-items:start;padding-block:2rem 4rem}
+    nav{position:sticky;top:1rem;padding:1rem .75rem;background:var(--paper);border:1px solid var(--line);border-radius:.65rem}
+    nav strong{display:block;margin:0 .65rem .45rem}
+    nav a{display:flex;align-items:center;min-height:44px;padding:.32rem .65rem;border-radius:.35rem;text-decoration:none;line-height:1.25}
+    nav a:hover,nav a:focus-visible{background:var(--wash)}
+    main{min-width:0}
+    section{background:var(--paper);border:1px solid var(--line);border-radius:.7rem;padding:clamp(1.15rem,3vw,2.2rem);margin-bottom:1.25rem;overflow-wrap:anywhere}
+    section:target{border-color:var(--accent)}
+    .chapter{display:block;color:var(--accent);font-size:.77rem;font-weight:750;letter-spacing:.13em;margin-bottom:.38rem;text-transform:uppercase}
+    .note{background:var(--wash);border-inline-start:4px solid var(--accent);padding:.8rem 1rem;margin:1.1rem 0}
+    .note:last-child{margin-bottom:0}
+    .diagram{
+      --diagram-gap:1.6rem;
+      margin:1.25rem 0 1.5rem;
+      padding:clamp(.75rem,2.4vw,1.25rem);
+      border:1px solid var(--line);
+      border-radius:.65rem;
+      background:#edf3f6;
+    }
+    .diagram figcaption{font-weight:750;line-height:1.35;margin-bottom:.82rem}
+    .diagram-lane+.diagram-lane{margin-top:.72rem;padding-top:.65rem;border-top:1px dashed #aebfcb}
+    .diagram-label{margin:0 0 .4rem;font-size:.85rem;font-weight:700;color:var(--muted)}
+    .diagram-path{
+      display:grid;
+      grid-auto-flow:column;
+      grid-auto-columns:minmax(0,1fr);
+      gap:var(--diagram-gap);
+      list-style:none;
+      margin:0;
+      padding:0;
+    }
+    .diagram-node{
+      position:relative;
+      min-width:0;
+      padding:.64rem .68rem;
+      background:var(--paper);
+      border:1px solid #b8c9d5;
+      border-radius:.42rem;
+      color:var(--ink);
+      line-height:1.38;
+    }
+    .diagram-node+.diagram-node{margin:0}
+    .diagram-node strong{display:block;font-size:.9rem}
+    .diagram-node small{display:block;margin-top:.2rem;color:var(--muted);font-size:.8rem}
+    .diagram-data{background:#e7eef8;border-color:#a7bad7}
+    .diagram-queue{background:#fff1df;border-color:#ceae83}
+    .diagram-target{background:var(--wash);border-color:#9bbfb2}
+    :where(.diagram-path:not(.diagram-parallel)) .diagram-node+.diagram-node::before,
+    :where(.diagram-path:not(.diagram-parallel)) .diagram-node+.diagram-node::after{
+      content:"";
+      position:absolute;
+      inset-block-start:50%;
+      inset-inline-end:calc(100% + .22rem);
+    }
+    .diagram-node+.diagram-node::before{inline-size:calc(var(--diagram-gap) - .4rem);border-top:2px solid #587084}
+    .diagram-node+.diagram-node::after{inline-size:.38rem;block-size:.38rem;border-top:2px solid #587084;border-right:2px solid #587084;transform:translateY(-40%) rotate(45deg)}
+    @media screen and (max-width:640px){
+      .diagram{--diagram-gap:1rem}
+      .diagram-path{grid-auto-flow:row;grid-auto-columns:auto}
+      .diagram-node+.diagram-node::before,.diagram-node+.diagram-node::after{
+        inset-block-start:auto;
+        inset-block-end:calc(100% + .18rem);
+        inset-inline-end:50%;
+      }
+      .diagram-node+.diagram-node::before{inline-size:0;block-size:.6rem;border-top:0;border-inline-start:2px solid #587084}
+      .diagram-node+.diagram-node::after{transform:translateX(37%) rotate(135deg)}
+    }
+    @media print{.diagram{break-inside:avoid}.diagram-node{padding:.35rem}.diagram-node small{font-size:8pt}}
+    .table{overflow:auto;border:1px solid var(--line);border-radius:.45rem;margin:.8rem 0 1.2rem}
+    table{width:100%;border-collapse:collapse;text-align:left}
+    th,td{padding:.65rem .75rem;vertical-align:top;border-bottom:1px solid var(--line)}
+    thead th{background:var(--wash)}
+    tbody tr:last-child>*{border-bottom:0}
+    th{text-align:left}
+    code{font: .89em/1.5 Consolas,"Liberation Mono",monospace;background:var(--wash);padding:.12em .24em;border-radius:.2rem}
+    pre{margin:.65rem 0 1.2rem;padding:1rem;background:var(--code);color:var(--code-ink);border-radius:.45rem;overflow:auto;overflow-wrap:normal;tab-size:2}
+    pre code{background:transparent;padding:0;font-size:.86rem}
+    .source{color:var(--muted);font-size:.9rem;margin-bottom:0}
+    .source a+a{margin-inline-start:.55em}
+    @media(max-width:790px){.layout{grid-template-columns:1fr;gap:1rem;padding-block:1rem 2rem}nav{position:static;display:flex;flex-wrap:wrap;gap:.15rem}nav strong{width:100%}nav a{border:1px solid var(--line)}.table table{min-width:34rem}}
+    @media print{body{background:white;font-size:10pt}.wrap{max-width:none;padding:0}.layout{display:block}header{background:white;color:black;padding:.5rem 0}header p{color:black}nav,.skip{display:none}section{border:0;padding:.35rem 0}h2,h3{break-after:avoid}pre{background:#f3f3f3;color:black;white-space:pre-wrap;overflow-wrap:anywhere}.table{overflow:visible}th,td{padding:.3rem}}
+  </style>
+</head>
+<body>
+  <a class="skip" href="#noi-dung">Đến nội dung</a>
+  <header>
+    <div class="wrap">
+      <div class="eyebrow">FPT Customer Chatbot · Runbook triển khai</div>
+      <h1>Triển khai chatbot trên AWS</h1>
+      <p>Dựng bản staging bằng ECS Fargate, RDS, Amazon MQ và ElastiCache. Sau đó chuyển lưu trữ, retrieval, model và đăng nhập sang dịch vụ AWS theo từng bước có thể kiểm chứng.</p>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav aria-label="Mục lục">
+      <strong>Mục lục</strong>
+      <a href="#lo-trinh">01 · Kiến trúc</a>
+      <a href="#vpc">02 · VPC và IAM</a>
+      <a href="#du-lieu">03 · Hạ tầng dữ liệu</a>
+      <a href="#s3-adapter">04 · MinIO sang S3</a>
+      <a href="#ecs">05 · ECR và ECS</a>
+      <a href="#edge">06 · CloudFront và ALB</a>
+      <a href="#smoke">07 · Kiểm thử staging</a>
+      <a href="#ai">08 · Bedrock và RAG</a>
+      <a href="#thay-the">09 · Cognito và workflow</a>
+      <a href="#van-hanh">10 · Vận hành và rollback</a>
+    </nav>
+    <main id="noi-dung" tabindex="-1">
+      <section id="lo-trinh">
+        <span class="chapter">01 / Kiến trúc</span>
+        <h2>Chọn đường triển khai</h2>
+        <p>Hướng dẫn dùng AWS Console để tạo tài nguyên và PowerShell để build, đăng ký task và kiểm thử. Ví dụ dùng <code>ap-southeast-1</code>, domain <code>chat.example.com</code> và môi trường staging. Thay các giá trị mẫu bằng thông tin tài khoản của bạn và kiểm tra AWS Region hỗ trợ từng dịch vụ, engine hoặc model trước khi tạo.</p>
+        <figure class="diagram">
+          <figcaption>Ba luồng chính của chatbot</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Web và API</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Trình duyệt</strong><small>Cùng domain HTTPS</small></li>
+              <li class="diagram-node"><strong>CloudFront</strong><small>Chọn đích theo đường dẫn</small></li>
+              <li class="diagram-node diagram-target"><strong>S3 hoặc ALB</strong><small>Frontend tĩnh hoặc API Gateway</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Chat và tác vụ</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Conversation</strong><small>Ghi run và outbox</small></li>
+              <li class="diagram-node diagram-queue"><strong>Amazon MQ</strong><small>Chuyển command đến worker</small></li>
+              <li class="diagram-node"><strong>Agent worker</strong><small>Xử lý và phát kết quả</small></li>
+              <li class="diagram-node diagram-target"><strong>Conversation</strong><small>Lưu event để trả qua SSE</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Kho tri thức</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Upload PDF</strong><small>Knowledge API</small></li>
+              <li class="diagram-node diagram-data"><strong>S3 tài liệu</strong><small>Lưu file gốc</small></li>
+              <li class="diagram-node"><strong>Knowledge worker</strong><small>OCR, chia đoạn, embedding</small></li>
+              <li class="diagram-node diagram-target"><strong>Qdrant</strong><small>Lập chỉ mục theo tenant</small></li>
+            </ol>
+          </div>
+        </figure>
+        <div class="table" tabindex="0" role="region" aria-label="Các phương án triển khai">
+          <table>
+            <thead><tr><th scope="col">Phương án</th><th scope="col">Thực hiện</th><th scope="col">Mốc xác minh</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">A · Nền tảng</th><td>ECR/ECS, RDS, Amazon MQ, ElastiCache, CloudFront/ALB, S3. Giữ LangGraph, Qdrant, OCR, OpenAI, Tavily và Google Calendar. S3 tài liệu cần adapter ở bước 04.</td><td>Đăng nhập, FAQ, approval, ticket, booking và PDF chạy end to end.</td></tr>
+              <tr><th scope="row">B · AI</th><td>Đổi model sang Bedrock. Sau đó cân nhắc chuyển vector store, dùng Knowledge Bases hoặc Textract. Mỗi lần chuyển có bộ kiểm thử riêng.</td><td>So sánh retrieval, trích dẫn, chất lượng tiếng Việt và độ trễ trên cùng bộ câu hỏi.</td></tr>
+              <tr><th scope="row">C · Xác thực và điều phối</th><td>Dùng Cognito, AgentCore, SQS/EventBridge hoặc Step Functions ở những phần cần thay. Các lựa chọn này có thể triển khai độc lập.</td><td>Giữ tenant, phân quyền, phê duyệt, khả năng chạy lại và chống trùng xuyên suốt.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source">Mã nguồn tham chiếu. <a href="ARCHITECTURE.md">Kiến trúc repo</a> · <a href="compose.yaml">Docker Compose</a> · <a href=".env.example">Biến môi trường mẫu</a></p>
+      </section>
+
+      <section id="vpc">
+        <span class="chapter">02 / Mạng và quyền</span>
+        <h2>Dựng VPC và IAM</h2>
+        <figure class="diagram">
+          <figcaption>Lưu lượng đi vào, đi ra và quyền của ECS task</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Đường vào VPC</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>CloudFront</strong><small>Điểm vào HTTPS</small></li>
+              <li class="diagram-node"><strong>ALB</strong><small>Ví dụ ALB public trên hai AZ</small></li>
+              <li class="diagram-node diagram-target"><strong>ECS private</strong><small>Gateway nhận TCP 8000</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Trong và ngoài VPC</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>ECS private</strong><small>Task gọi theo nhu cầu</small></li>
+              <li class="diagram-node diagram-data"><strong>API hoặc dữ liệu</strong><small>Service Connect, RDS, MQ, cache</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Kết nối Internet</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Task cần gọi API ngoài</strong><small>Chạy trong private subnet</small></li>
+              <li class="diagram-node"><strong>NAT Gateway</strong><small>Đường ra Internet</small></li>
+              <li class="diagram-node diagram-target"><strong>API bên ngoài</strong><small>OpenAI, Tavily, Google</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Quyền IAM</p>
+            <ul class="diagram-path diagram-parallel" role="list">
+              <li class="diagram-node"><strong>Execution role</strong><small>ECR, CloudWatch Logs, inject secret</small></li>
+              <li class="diagram-node"><strong>Task role</strong><small>SDK của ứng dụng gọi S3 hoặc Bedrock</small></li>
+            </ul>
+          </div>
+        </figure>
+        <ol>
+          <li><strong>VPC → Create VPC → VPC and more.</strong> Dùng hai Availability Zones. Nếu dùng ALB public, đặt ALB ở hai public subnet. Đặt ECS task ở private application subnet, tắt public IP. Đặt RDS, Amazon MQ và ElastiCache trong private subnet phù hợp với từng dịch vụ. Có thể dùng CloudFront VPC origin với ALB internal nếu Region hỗ trợ.</li>
+          <li><strong>Thiết lập đường đi ra Internet.</strong> Dùng NAT cho các task gọi OpenAI, Tavily, Google API hoặc tải embedding model. Nếu muốn vận hành với ít kết nối Internet hơn, đóng gói model đã ghim phiên bản và dùng VPC endpoints cho các dịch vụ AWS cần thiết như ECR API/DKR, S3, Logs và Secrets Manager.</li>
+          <li><strong>Đặt Security Group theo luồng.</strong> ALB → Gateway TCP 8000. Gateway, Agent và Booking → API đích TCP 8000 theo routing thực tế. Task cần dữ liệu → RDS TCP 5432, Amazon MQ TLS TCP 5671, ElastiCache cổng cấu hình, Knowledge → Qdrant TCP 6333. Truy cập quản trị DB/broker qua máy quản trị trong VPC hoặc kênh truy cập riêng.</li>
+          <li><strong>ECS → Clusters.</strong> Tạo cluster <code>chatbot-staging</code>. Khi tạo ECS service, bật Service Connect cùng namespace, ví dụ <code>chatbot-staging</code>. API server dùng named port <code>http</code>, discovery name/client alias theo tên service và alias port 8000. Gateway và worker chỉ gọi service khác có thể bật chế độ client only. Mở Security Group tới cổng ingress của proxy nếu cấu hình riêng.</li>
+          <li><strong>IAM → Roles và Secrets Manager.</strong> Execution role kéo ECR image, gửi log và đọc secret inject lúc khởi động. Task role của ứng dụng cấp riêng theo workload, ví dụ Knowledge đọc/ghi prefix tài liệu và Agent gọi model Bedrock nếu dùng. Nếu secret mã hóa bằng KMS key do bạn quản lý, cấp <code>kms:Decrypt</code> đúng role và key policy.</li>
+        </ol>
+        <p>Đặt secret theo service, ví dụ <code>chatbot/staging/conversation</code> chứa <code>DATABASE_URL</code> và <code>RABBITMQ_URL</code>. Tách secret chung <code>INTERNAL_SERVICE_TOKEN</code>, cấp đúng cho các task cần gọi API nội bộ. Sau khi xoay secret được inject qua ECS, triển khai task mới để nạp giá trị đã đổi.</p>
+        <p class="source"><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html">Fargate networking</a> · <a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-concepts-deploy.html">Service Connect</a> · <a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/specifying-sensitive-data-tutorial.html">Inject secret vào ECS</a></p>
+      </section>
+
+      <section id="du-lieu">
+        <span class="chapter">03 / Hạ tầng dữ liệu</span>
+        <h2>Chuẩn bị RDS, Amazon MQ, ElastiCache và Qdrant</h2>
+        <figure class="diagram">
+          <figcaption>Bốn điểm kiểm tra trước khi bật worker</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">RDS PostgreSQL</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Tạo instance private</strong><small>Bật TLS và backup</small></li>
+              <li class="diagram-node diagram-data"><strong>Tạo 6 DB và role</strong><small>Mỗi service có DB riêng</small></li>
+              <li class="diagram-node diagram-target"><strong>Chuẩn bị schema</strong><small>btree_gist trước Booking API</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Amazon MQ</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Tạo broker private</strong><small>RabbitMQ có quorum queues</small></li>
+              <li class="diagram-node diagram-queue"><strong>Import topology</strong><small>Vhost, exchange, queue, binding</small></li>
+              <li class="diagram-node diagram-target"><strong>Thử publish và ACK</strong><small>AMQPS 5671, retry và DLQ</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">ElastiCache</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Tạo cache private</strong><small>Valkey hoặc Redis OSS</small></li>
+              <li class="diagram-node"><strong>Đổi REDIS_URL</strong><small>rediss qua primary endpoint</small></li>
+              <li class="diagram-node diagram-target"><strong>Thử cache và rate limit</strong><small>TTL và xóa theo prefix</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Qdrant</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Chạy trên EC2 private</strong><small>EBS cho /qdrant/storage</small></li>
+              <li class="diagram-node diagram-data"><strong>Đặt endpoint và API key</strong><small>Knowledge API và worker</small></li>
+              <li class="diagram-node diagram-target"><strong>Thử truy vấn và phục hồi</strong><small>Tenant filter và snapshot</small></li>
+            </ol>
+          </div>
+        </figure>
+        <h3>RDS for PostgreSQL</h3>
+        <ol>
+          <li><strong>RDS → Databases → Create database.</strong> Chọn PostgreSQL, private DB subnet group, encryption và backup retention. PostgreSQL 16 là mốc đối chiếu với Compose. Cân nhắc Multi-AZ cho production theo yêu cầu chịu lỗi.</li>
+          <li>Từ máy quản trị có đường vào VPC, dùng <code>psql</code> với RDS CA bundle và tài khoản bootstrap. Tạo sáu cặp database/role theo script repo. Dùng <code>\password</code> trong psql để nhập mật khẩu tương tác, rồi lưu DSN theo từng service trong Secrets Manager.</li>
+          <li>Tạo <code>btree_gist</code> trong <code>booking_db</code> trước khi Booking khởi động. Giữ extension và exclusion constraint chống booking trùng khi chuyển dữ liệu.</li>
+          <li>Ở DB mới, đưa một task API của mỗi service lên trước worker. Các API hiện gọi <code>Base.metadata.create_all</code> lúc khởi động, còn Agent worker có bước setup bảng checkpoint riêng. Với DB đã có dữ liệu, dùng migration có phiên bản cho thay đổi schema và diễn tập restore trước cutover.</li>
+        </ol>
+        <p>Ví dụ mở psql từ máy quản trị. Thay host, role và đường dẫn CA bằng giá trị thật.</p>
+        <pre tabindex="0"><code>psql "host=DB_ENDPOINT port=5432 dbname=postgres user=BOOTSTRAP_USER sslmode=verify-full sslrootcert=PATH_TO_CA"</code></pre>
+        <p>Trong psql, chạy mẫu sau cho database mới. Lặp lại cặp lệnh tạo role, đặt mật khẩu và tạo DB với <code>identity</code>, <code>conversation</code>, <code>agent</code>, <code>ticket</code> và <code>knowledge</code>. Cấp bootstrap role quyền quản lý các role/database theo cấu hình RDS.</p>
+        <pre tabindex="0"><code>CREATE ROLE booking_user LOGIN;
+\password booking_user
+CREATE DATABASE booking_db OWNER booking_user;
+\connect booking_db
+CREATE EXTENSION IF NOT EXISTS btree_gist;</code></pre>
+        <p>Mẫu cấu hình Booking dùng endpoint RDS thật và mật khẩu đã URL encode. Đưa CA bundle vào image ở đường dẫn bên dưới. Đặt tùy chọn TLS bằng biến môi trường để cả SQLAlchemy qua asyncpg và checkpointer qua psycopg đọc được. Kiểm tra kết nối của API, consumer và checkpointer trong staging.</p>
+        <pre tabindex="0"><code>DATABASE_URL=postgresql+psycopg://booking_user:PASSWORD_ENCODED@DB_ENDPOINT:5432/booking_db
+PGSSLMODE=verify-full
+PGSSLROOTCERT=/app/certs/rds-ca.pem</code></pre>
+        <p class="source"><a href="deploy/postgres/init-microservices.sh">Tên database và role trong repo</a> · <a href="packages/platform/src/assistant_platform/db.py">Cách platform chọn driver</a> · <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html">TLS cho RDS PostgreSQL</a> · <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.FeatureSupport.Extensions.html">Extension RDS</a></p>
+
+        <h3>Amazon MQ for RabbitMQ</h3>
+        <ol>
+          <li><strong>Amazon MQ → Brokers → Create broker.</strong> Chọn RabbitMQ, private access và phiên bản AWS hỗ trợ có quorum queues. Cân nhắc cluster multi-AZ cho production. Tạo user bootstrap riêng.</li>
+          <li>Từ kênh quản trị trong VPC, mở RabbitMQ Management và nhập topology từ <code>infrastructure/rabbitmq/definitions.json</code>. Tạo vhost <code>app</code> cùng user qua quy trình quản trị, rồi bỏ phần <code>users</code>, <code>permissions</code> và <code>vhosts</code> khỏi bản dùng để import topology nếu các phần đó đã được tạo sẵn. Giữ exchange, queue, binding và đối chiếu kiểu của từng queue với broker mới, đặc biệt các queue retry đang dựa vào TTL/DLX.</li>
+          <li>Đặt <code>RABBITMQ_URL=amqps://USER:PASSWORD_ENCODED@BROKER_ENDPOINT:5671/app</code> vào secret. Consumer hiện declare queue dạng passive nên queue phải tồn tại trước. Publisher hiện declare exchange, vì vậy user của publisher cần quyền configure exchange tương ứng ngoài quyền write. Consumer cần quyền theo thao tác thực tế của nó.</li>
+          <li>Kiểm tra publisher confirm, message không có binding, requeue và DLQ trên staging. Chạy thử broker reconnect và worker restart, theo dõi outbox pending cùng queue consumer count.</li>
+        </ol>
+        <p class="source"><a href="infrastructure/rabbitmq/definitions.json">Topology trong repo</a> · <a href="https://docs.aws.amazon.com/amazon-mq/latest/migration-guide/rabbitmq-migration-guide.html">Import definitions</a> · <a href="https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/working-with-rabbitmq.html">Endpoint AMQPS</a></p>
+
+        <h3>ElastiCache và Qdrant</h3>
+        <ul>
+          <li><strong>ElastiCache → Valkey hoặc Redis OSS.</strong> Bắt đầu với node-based, cluster mode disabled để tương thích với client <code>Redis</code> hiện tại và thao tác xóa cache theo prefix. Bật TLS và authentication phù hợp, dùng primary endpoint với <code>rediss://USER:PASSWORD_ENCODED@CACHE_ENDPOINT:6379/0</code>. Nếu cấu hình dùng token cho default user, dùng username theo cấu hình cụm. Thử tăng rate counter, đặt TTL và xóa cache sau khi ingest.</li>
+          <li><strong>Qdrant tự quản.</strong> Với staging, có thể dùng một EC2 private chạy cùng image Qdrant của Compose, gắn EBS và mount vào <code>/qdrant/storage</code>. Dùng private DNS cho <code>QDRANT_URL</code>, bật xác thực và cấp <code>QDRANT_API_KEY</code> cho Knowledge. Cho phép Knowledge kết nối, kiểm tra restore snapshot hoặc tái index từ nguồn. Với production, xác định nhu cầu HA và cách sao lưu trước khi chọn topology.</li>
+          <li><strong>Tài nguyên để lưu dữ liệu.</strong> RDS giữ trạng thái nghiệp vụ, S3 giữ tài liệu gốc, Qdrant giữ chỉ mục tìm kiếm. ElastiCache giữ bộ đếm và cache có thể tạo lại. Nếu chuyển dữ liệu cũ, sao lưu DB, object và snapshot hoặc kế hoạch tái index với cùng metadata tenant.</li>
+        </ul>
+        <p class="source"><a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/engine-versions.html">ElastiCache engines</a> · <a href="services/knowledge-service/app/infrastructure/cache.py">Cache trong repo</a></p>
+      </section>
+
+      <section id="s3-adapter">
+        <span class="chapter">04 / Object storage</span>
+        <h2>Thay MinIO bằng S3</h2>
+        <figure class="diagram">
+          <figcaption>Đường đi của tài liệu trước và sau chuyển đổi</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Copy dữ liệu</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>MinIO nguồn</strong><small>Liệt kê object hiện có</small></li>
+              <li class="diagram-node diagram-data"><strong>Copy sang S3</strong><small>Giữ nguyên object key</small></li>
+              <li class="diagram-node diagram-target"><strong>Đối soát</strong><small>Kiểm tra số lượng và tải mẫu</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Luồng sau chuyển đổi</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Knowledge API</strong><small>boto3 put bằng task role</small></li>
+              <li class="diagram-node diagram-data"><strong>S3 private</strong><small>Object key lưu trong DB</small></li>
+              <li class="diagram-node diagram-target"><strong>Knowledge worker</strong><small>boto3 get, parse và index</small></li>
+            </ol>
+          </div>
+        </figure>
+        <ol>
+          <li><strong>S3 → Create bucket.</strong> Tạo bucket riêng cho tài liệu, bật Block Public Access và default encryption. Bật versioning nếu cần restore theo phiên bản. Dùng bucket khác cho frontend.</li>
+          <li>Thêm <code>boto3</code> vào dependency của Knowledge, đồng bộ lock theo workflow của repo. Đổi adapter <code>app/infrastructure/object_storage.py</code> và giữ chữ ký <code>put(key, content, content_type)</code> / <code>get(key)</code>. Giữ quy ước object key và lưu lại <code>OBJECT_STORAGE_BUCKET</code> với tên bucket mới.</li>
+          <li>Cấp task role cho Knowledge API và worker theo nhu cầu <code>s3:PutObject</code> / <code>s3:GetObject</code> trên prefix tài liệu thực tế. S3 SDK lấy credential tạm của task role. Khi dùng SSE-KMS, bổ sung quyền KMS để ghi/đọc theo cấu hình key.</li>
+          <li>Nếu có dữ liệu cũ, copy bằng công cụ hỗ trợ cả MinIO và S3 với đúng key. So khớp số lượng và checksum theo khả năng hai bên, thử tải lại mẫu tài liệu theo record DB rồi chạy ingest. Có thể giữ MinIO private trong giai đoạn đối chiếu và chỉ chuyển cấu hình sau khi có đủ object.</li>
+        </ol>
+        <p>Mẫu phần S3 của adapter. Đặt nhánh chọn backend riêng nếu vẫn dùng MinIO khi chạy Compose.</p>
+        <pre tabindex="0"><code>from functools import lru_cache
+
+import boto3
+
+from app.core.config import get_settings
+
+
+@lru_cache(maxsize=1)
+def s3():
+    return boto3.client("s3")
+
+
+def put(key: str, content: bytes, content_type: str) -&gt; None:
+    s3().put_object(
+        Bucket=get_settings().object_storage_bucket,
+        Key=key,
+        Body=content,
+        ContentType=content_type,
+    )
+
+
+def get(key: str) -&gt; bytes:
+    result = s3().get_object(
+        Bucket=get_settings().object_storage_bucket, Key=key
+    )
+    with result["Body"] as body:
+        return body.read()</code></pre>
+        <p class="source"><a href="services/knowledge-service/app/infrastructure/object_storage.py">Adapter MinIO hiện tại</a> · <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html">Amazon S3</a> · <a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html">ECS task IAM role</a></p>
+      </section>
+
+      <section id="ecs">
+        <span class="chapter">05 / Container</span>
+        <h2>Build image và chạy API, worker</h2>
+        <figure class="diagram">
+          <figcaption>Từ Git commit đến các workload của ECS</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Đóng gói</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Git commit</strong><small>Chốt source đã kiểm tra</small></li>
+              <li class="diagram-node"><strong>Docker build</strong><small>7 image Linux amd64</small></li>
+              <li class="diagram-node diagram-data"><strong>Amazon ECR</strong><small>Push image theo commit tag</small></li>
+              <li class="diagram-node diagram-target"><strong>Task revision</strong><small>Image, env, role, log</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Khởi động</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>API nghiệp vụ</strong><small>Chuẩn bị schema và alias API</small></li>
+              <li class="diagram-node diagram-queue"><strong>Worker và outbox</strong><small>Dùng image của service sở hữu</small></li>
+              <li class="diagram-node diagram-target"><strong>API Gateway</strong><small>Health check qua ALB</small></li>
+            </ol>
+          </div>
+        </figure>
+        <h3>Đẩy bảy image lên ECR</h3>
+        <p>Chạy từ thư mục gốc, dùng AWS CLI v2 đã đăng nhập đúng tài khoản và Docker chế độ Linux. Ví dụ giả định ECR repository đã được tạo với tag immutable. Tạo <code>chatbot/api-gateway</code> cùng một repository <code>chatbot/&lt;tên-service&gt;</code> cho từng service bên dưới. Dùng một commit đã kiểm tra, rồi triển khai đúng image tag đó cho API và worker.</p>
+        <pre tabindex="0"><code>$env:AWS_DEFAULT_REGION = 'ap-southeast-1'
+$region = $env:AWS_DEFAULT_REGION
+$account = aws sts get-caller-identity --query Account --output text
+if ($LASTEXITCODE -ne 0) { throw 'Check AWS CLI credentials' }
+$registry = "$account.dkr.ecr.$region.amazonaws.com"
+$tag = git rev-parse --short=12 HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Check the Git checkout' }
+
+aws ecr get-login-password --region $region |
+  docker login --username AWS --password-stdin $registry
+if ($LASTEXITCODE -ne 0) { throw 'ECR login failed' }
+
+$images = [ordered]@{ 'api-gateway' = 'gateway/Dockerfile.api' }
+foreach ($name in @('identity','conversation','agent','ticket','booking','knowledge')) {
+  $images["$name-service"] = "services/$name-service/Dockerfile"
+}
+foreach ($entry in $images.GetEnumerator()) {
+  $image = "$registry/chatbot/$($entry.Key):${tag}"
+  docker build --platform linux/amd64 -f $entry.Value -t $image .
+  if ($LASTEXITCODE -ne 0) { throw "Build failed: $image" }
+  docker push $image
+  if ($LASTEXITCODE -ne 0) { throw "Push failed: $image" }
+}</code></pre>
+        <p class="source"><a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html">Push image lên ECR</a></p>
+
+        <h3>Khai báo task definition và service</h3>
+        <ol>
+          <li><strong>ECS → Task definitions → Create.</strong> Chọn Fargate, Linux/X86_64 và <code>awsvpc</code>. Gán execution role và task role phù hợp, CloudWatch log group riêng cho mỗi workload. Tạo log group trước hoặc cấp quyền tạo. Ví dụ bên dưới dùng 0,5 vCPU và 1 GiB cho Conversation. Đo RAM của Knowledge khi parse PDF và load model để chọn kích thước phù hợp.</li>
+          <li><strong>API.</strong> Để image chạy lệnh Uvicorn mặc định hoặc đặt command <code>uvicorn app.main:app --host 0.0.0.0 --port 8000</code>. Đặt port 8000, name <code>http</code> và container health check gọi <code>/health</code>. Gateway là API duy nhất gắn ALB target group.</li>
+          <li><strong>Worker và publisher.</strong> Tạo family riêng khi dùng cùng image nhưng command khác. Đặt command là mảng như <code>["python","-m","app.worker"]</code> hoặc <code>["python","-m","app.infrastructure.messaging.outbox"]</code>. Worker không cần HTTP port hoặc health check <code>/health</code>. Theo dõi task restart, message rate và consumer count.</li>
+          <li><strong>ECS → Cluster → Create service.</strong> Chọn task definition revision đã đăng ký, launch type Fargate, private subnets, đúng Security Group và desired count ban đầu. Đăng ký server Service Connect cho API. Chạy Identity, Conversation, Agent, Ticket, Booking và Knowledge API trước để chuẩn bị schema. Sau đó chạy consumer và publisher, cuối cùng là API Gateway. Bật deployment circuit breaker và rollback cho rolling update nếu phù hợp.</li>
+        </ol>
+        <p>Ma trận workload theo Compose. Sáu API nghiệp vụ và một Gateway dùng lệnh Uvicorn. Dùng đúng image của service sở hữu worker.</p>
+        <div class="table" tabindex="0" role="region" aria-label="Ma trận workload ECS">
+          <table>
+            <thead><tr><th scope="col">Workload</th><th scope="col">Alias API</th><th scope="col">Task nền</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Gateway</th><td>ALB → <code>api-gateway:8000</code> qua target group</td><td>—</td></tr>
+              <tr><th scope="row">Identity</th><td><code>identity-service:8000</code></td><td>—</td></tr>
+              <tr><th scope="row">Conversation</th><td><code>conversation-service:8000</code></td><td>Consumer + outbox</td></tr>
+              <tr><th scope="row">Agent</th><td><code>agent-service:8000</code></td><td>Consumer + outbox</td></tr>
+              <tr><th scope="row">Ticket</th><td><code>ticket-service:8000</code></td><td>Consumer + outbox</td></tr>
+              <tr><th scope="row">Booking</th><td><code>booking-service:8000</code></td><td>Consumer + outbox</td></tr>
+              <tr><th scope="row">Knowledge</th><td><code>knowledge-service:8000</code></td><td>Consumer + outbox</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Biến môi trường theo task</h3>
+        <ul>
+          <li><strong>Gateway.</strong> <code>IDENTITY_SERVICE_URL</code>, <code>ORCHESTRATOR_SERVICE_URL</code> trỏ về Conversation, <code>TICKET_SERVICE_URL</code>, <code>BOOKING_SERVICE_URL</code>, <code>KNOWLEDGE_SERVICE_URL</code>, <code>REDIS_URL</code>, <code>INTERNAL_SERVICE_TOKEN</code> và <code>APP_ENV=production</code> để phát Secure cookie. URL nội bộ ví dụ <code>http://conversation-service:8000</code>.</li>
+          <li><strong>API và worker nghiệp vụ.</strong> <code>DATABASE_URL</code> theo DB owner, <code>APP_ENV</code>, <code>SERVICE_NAME</code>, <code>INTERNAL_SERVICE_TOKEN</code>. Inject <code>RABBITMQ_URL</code> cho consumer/publisher. Knowledge cần thêm <code>REDIS_URL</code>, <code>QDRANT_URL</code>, <code>QDRANT_API_KEY</code> và <code>OBJECT_STORAGE_BUCKET</code>.</li>
+          <li><strong>Agent và Booking.</strong> Agent worker cần <code>KNOWLEDGE_SERVICE_URL</code>, các URL tool theo cấu hình và <code>OPENAI_API_KEY</code>, <code>OPENAI_MODEL</code>, <code>TAVILY_API_KEY</code> nếu dùng. Booking cần <code>IDENTITY_SERVICE_URL</code> để lấy token Calendar.</li>
+          <li><strong>Identity.</strong> Cấu hình <code>ADMIN_EMAILS</code>, <code>GOOGLE_OAUTH_CLIENT_ID</code>, <code>GOOGLE_OAUTH_CLIENT_SECRET</code>, <code>GOOGLE_OAUTH_REDIRECT_URI</code> và <code>GOOGLE_TOKEN_ENCRYPTION_KEY</code> theo tính năng sử dụng. Khi migrate dữ liệu OAuth, giữ khóa tương ứng với token đã mã hóa hoặc tổ chức cấp quyền lại.</li>
+        </ul>
+
+        <h3>Mẫu task definition của Conversation API</h3>
+        <p>Điền giá trị thật vào tất cả placeholder rồi lưu phần JSON bên dưới thành <code>conversation-api.json</code>. Với cú pháp Secrets Manager theo JSON key, ARN đầy đủ cần có hậu tố ngẫu nhiên của secret trước <code>:DATABASE_URL::</code>. Execution role phải đọc được hai secret trong mẫu.</p>
+        <pre tabindex="0"><code>{
+  "family": "chatbot-conversation-api",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "runtimePlatform": {
+    "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX"
+  },
+  "executionRoleArn": "EXECUTION_ROLE_ARN",
+  "taskRoleArn": "TASK_ROLE_ARN",
+  "containerDefinitions": [{
+    "name": "conversation",
+    "image": "ECR_CONVERSATION_IMAGE_URI_WITH_TAG",
+    "essential": true,
+    "portMappings": [{
+      "name": "http", "containerPort": 8000, "protocol": "tcp", "appProtocol": "http"
+    }],
+    "environment": [
+      {"name": "APP_ENV", "value": "production"},
+      {"name": "SERVICE_NAME", "value": "conversation-service"},
+      {"name": "PGSSLMODE", "value": "verify-full"},
+      {"name": "PGSSLROOTCERT", "value": "/app/certs/rds-ca.pem"}
+    ],
+    "secrets": [
+      {"name": "DATABASE_URL", "valueFrom": "CONVERSATION_SECRET_ARN:DATABASE_URL::"},
+      {"name": "INTERNAL_SERVICE_TOKEN", "valueFrom": "INTERNAL_TOKEN_SECRET_ARN"}
+    ],
+    "healthCheck": {
+      "command": ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"],
+      "interval": 30, "timeout": 5, "retries": 3, "startPeriod": 30
+    },
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {
+        "awslogs-group": "/ecs/chatbot/staging/conversation-api",
+        "awslogs-region": "ap-southeast-1",
+        "awslogs-stream-prefix": "ecs"
+      }
+    }
+  }]
+}</code></pre>
+        <p>Sau khi ECS service đã được tạo, có thể phát hành revision mới bằng PowerShell. Lặp lại với family tương ứng cho từng workload bị ảnh hưởng.</p>
+        <pre tabindex="0"><code>$task = aws ecs register-task-definition --cli-input-json file://conversation-api.json `
+  --query 'taskDefinition.taskDefinitionArn' --output text
+if ($LASTEXITCODE -ne 0) { throw 'Task registration failed' }
+aws ecs update-service --cluster chatbot-staging --service conversation-api --task-definition $task
+if ($LASTEXITCODE -ne 0) { throw 'Service update failed' }
+aws ecs wait services-stable --cluster chatbot-staging --services conversation-api
+if ($LASTEXITCODE -ne 0) { throw 'Inspect ECS events and task logs' }</code></pre>
+        <p class="source"><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html">Task definition parameters</a> · <a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/specifying-sensitive-data-tutorial.html">Secrets trong task definition</a></p>
+      </section>
+
+      <section id="edge">
+        <span class="chapter">06 / HTTP và HTTPS</span>
+        <h2>Đưa frontend và API về cùng domain</h2>
+        <figure class="diagram">
+          <figcaption>CloudFront định tuyến theo đường dẫn</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Phục vụ giao diện</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>chat.example.com</strong><small>HTTPS qua CloudFront</small></li>
+              <li class="diagram-node"><strong>Default behavior</strong><small>Tìm index.html và asset</small></li>
+              <li class="diagram-node diagram-target"><strong>S3 frontend</strong><small>Bucket private qua OAC</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Gọi nghiệp vụ</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>chat.example.com/api/…</strong><small>Cùng domain với giao diện</small></li>
+              <li class="diagram-node"><strong>API behavior</strong><small>Tắt cache, forward cookie/header</small></li>
+              <li class="diagram-node"><strong>ALB</strong><small>Target group IP, cổng 8000</small></li>
+              <li class="diagram-node diagram-target"><strong>FastAPI Gateway</strong><small>Gọi service nội bộ</small></li>
+            </ol>
+          </div>
+        </figure>
+        <ol>
+          <li><strong>EC2 → Target Groups.</strong> Tạo group kiểu IP, HTTP:8000, health check <code>/health/live</code>. Gắn ECS Gateway service vào group. Endpoint này kiểm tra process Gateway, còn kiểm tra nghiệp vụ ở bước 07 xác nhận các dependency hoạt động.</li>
+          <li><strong>EC2 → Load Balancers.</strong> Tạo ALB HTTPS và listener rule trỏ vào group. Với ALB public làm CloudFront origin, dùng hostname origin riêng có ACM certificate cùng Region và khớp hostname. Giới hạn Security Group theo CloudFront origin-facing prefix list, dùng origin custom header và listener trả 403 khi header sai. Nếu chọn ALB internal, cấu hình CloudFront VPC origin theo điều kiện Region và kiểm thử SSE qua tuyến thực tế.</li>
+          <li><strong>S3 → bucket frontend.</strong> Bật Block Public Access, dùng S3 REST origin với CloudFront Origin Access Control. Thêm bucket policy cấp quyền đọc cho đúng distribution. CloudFront đặt default root object là <code>index.html</code>.</li>
+          <li><strong>CloudFront → Behaviors.</strong> Default trỏ S3. <code>/api/*</code> trỏ ALB, bật nhóm HTTP methods có <code>POST</code>, <code>PATCH</code>, <code>DELETE</code>. Dùng <code>CachingDisabled</code> và origin request policy chuyển cookie, query string và header cần thiết như <code>Last-Event-ID</code>, <code>Idempotency-Key</code> và <code>Content-Type</code>. Nếu dùng <code>AllViewerExceptHostHeader</code>, kiểm thử ALB rule và callback với hostname origin. Thêm behavior <code>/health/live</code> vào ALB để smoke test. Nếu cần OpenAPI, route riêng <code>/docs</code>, <code>/redoc</code>, <code>/openapi.json</code> theo quyền truy cập mong muốn.</li>
+          <li><strong>ACM và Route 53.</strong> Cấp certificate CloudFront ở <code>us-east-1</code>, thêm alternate domain <code>chat.example.com</code> vào distribution rồi tạo alias DNS. Nếu cấu hình Google OAuth, đăng ký chính xác <code>https://chat.example.com/api/v1/auth/google/callback</code> ở Google và đặt cùng giá trị trong Identity.</li>
+        </ol>
+        <p>Build/upload từ repo root. Upload tài nguyên có tên băm trước HTML, giữ asset cũ trong giai đoạn chuyển phiên bản. Cấu hình cache policy S3 với minimum TTL bằng 0 nếu muốn tôn trọng <code>Cache-Control</code> của <code>index.html</code>.</p>
+        <pre tabindex="0"><code>$siteBucket = 'YOUR_PRIVATE_FRONTEND_BUCKET'
+Push-Location frontend
+try {
+  npm ci
+  if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+  npm run build
+  if ($LASTEXITCODE -ne 0) { throw 'Vite build failed' }
+} finally {
+  Pop-Location
+}
+
+aws s3 sync frontend/dist "s3://$siteBucket/" --exclude index.html
+if ($LASTEXITCODE -ne 0) { throw 'Frontend asset upload failed' }
+aws s3 cp frontend/dist/index.html "s3://$siteBucket/index.html" `
+  --content-type 'text/html; charset=utf-8' --cache-control 'no-cache'
+if ($LASTEXITCODE -ne 0) { throw 'Frontend index upload failed' }</code></pre>
+        <p class="note">Frontend gọi URL tương đối <code>/api/…</code>. Giữ API trên cùng domain giúp trình duyệt gửi cookie đúng luồng. Kiểm tra HTTP status, <code>Set-Cookie</code> và <code>Last-Event-ID</code> qua cả CloudFront và ALB. Gateway hiện lấy giá trị đầu trong <code>X-Forwarded-For</code> để giới hạn theo IP khi chưa đăng nhập. Trước production, cấu hình và kiểm thử cách lấy IP từ chuỗi proxy đáng tin cậy hoặc áp dụng rate limit theo IP ở AWS WAF tại CloudFront.</p>
+        <p class="source"><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html">S3 OAC</a> · <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html">Bảo vệ ALB origin</a> · <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html">VPC origins</a></p>
+      </section>
+
+      <section id="smoke">
+        <span class="chapter">07 / Kiểm chứng</span>
+        <h2>Thử một run từ trình duyệt đến worker</h2>
+        <figure class="diagram">
+          <figcaption>Các mốc quan sát khi kiểm thử chat và SSE</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Gửi tin nhắn</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Trình duyệt đã đăng nhập</strong><small>POST tin nhắn</small></li>
+              <li class="diagram-node"><strong>Conversation</strong><small>Tạo run và trả run_id qua HTTP 202</small></li>
+              <li class="diagram-node diagram-data"><strong>RDS transaction</strong><small>Ghi message, run, run.queued và outbox</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Xử lý nền</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Outbox publisher</strong><small>Đọc record chưa gửi</small></li>
+              <li class="diagram-node diagram-queue"><strong>Amazon MQ</strong><small>Chuyển command</small></li>
+              <li class="diagram-node diagram-target"><strong>Agent worker</strong><small>LangGraph chạy và phát kết quả</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Đọc lại kết quả</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Conversation consumer</strong><small>Ghi event có sequence</small></li>
+              <li class="diagram-node"><strong>Snapshot hoặc SSE</strong><small>Client gửi Last-Event-ID</small></li>
+              <li class="diagram-node diagram-target"><strong>Trình duyệt</strong><small>Nhận các event sau cursor</small></li>
+            </ol>
+          </div>
+        </figure>
+        <p>Mở staging qua HTTPS, đăng nhập bằng tài khoản kiểm thử và mở DevTools Console trên cùng trang. Đoạn sau tạo conversation và gửi một câu hỏi FAQ. Dùng dữ liệu thử, vì lệnh này ghi vào staging.</p>
+        <pre tabindex="0"><code>const post = async (path, body) =&gt; {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${path}`);
+  return response.json();
+};
+
+const conversation = await post("/api/v1/conversations", {title: "AWS smoke test"});
+const run = await post(`/api/v1/conversations/${conversation.id}/messages`, {
+  content: "Chính sách bảo hành quy định như thế nào?"
+});
+console.log(run.run_id, run.status);
+
+// Chạy lại hai lệnh dưới sau khi worker đã xử lý.
+const snapshot = await fetch(`/api/v1/runs/${run.run_id}`);
+console.log(snapshot.status, await snapshot.json());
+const sse = await fetch(`/api/v1/runs/${run.run_id}/events`, {
+  headers: {"Last-Event-ID": "0"}
+});
+console.log(sse.status, await sse.text());</code></pre>
+        <p>Request gửi tin nhắn trả <code>202</code> cùng <code>run_id</code>. Conversation ghi message, run, <code>run.queued</code> và outbox trong một transaction. Publisher chuyển command đến Amazon MQ. Agent chạy graph, phát kết quả và Conversation lưu event có sequence. SSE hiện đọc các event đang có sau cursor, gửi heartbeat rồi kết thúc lượt đọc. Thử lại với ID của event đã nhận để kiểm tra replay.</p>
+        <div class="table" tabindex="0" role="region" aria-label="Danh sách kiểm thử staging">
+          <table>
+            <thead><tr><th scope="col">Kiểm thử</th><th scope="col">Dấu hiệu đạt</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Login và tenant</th><td><code>/api/v1/auth/me</code> trả người dùng sau đăng nhập. Phiên A truy cập run ID của tenant B cho kết quả từ chối; kiểm tra cả search tài liệu và CRUD nghiệp vụ.</td></tr>
+              <tr><th scope="row">PDF và RAG</th><td>Upload một PDF chữ và một PDF scan qua UI với quyền phù hợp. Kiểm tra <code>/api/v1/knowledge/jobs/{job_id}</code> về <code>ready</code>, S3 có object, câu hỏi trả đúng nguồn/trang và cache được làm mới.</td></tr>
+              <tr><th scope="row">Approval, ticket</th><td>Gửi câu hỏi có chữ <code>ticket</code>, xác nhận có yêu cầu duyệt. Thử từ chối và duyệt ở hai run riêng. Replay cùng command trong staging để kiểm tra chỉ một ticket được tạo.</td></tr>
+              <tr><th scope="row">Booking</th><td>Trong cùng tenant, dùng API Booking kiểm thử hai request đồng thời cho cùng resource và khoảng thời gian. Kiểm tra chỉ một reservation được xác nhận. Dùng tài khoản thử để kiểm tra luồng Google Calendar đã cấp quyền.</td></tr>
+              <tr><th scope="row">SSE và phục hồi</th><td>Dùng cursor gần nhất để chỉ nhận event mới. Restart worker trong staging và xác nhận run tiếp tục được xử lý, inbox chặn tác dụng phụ bị lặp. Kiểm tra thời gian chờ của ALB và CloudFront nếu mở rộng SSE dài.</td></tr>
+              <tr><th scope="row">Broker và cache</th><td>Giả lập lỗi xử lý có kiểm soát để quan sát retry/DLQ. Nếu Redis gián đoạn, theo dõi cảnh báo fail-open tại Gateway và xác nhận RDS vẫn giữ run.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source"><a href="gateway/app/main.py">Gateway</a> · <a href="services/conversation-service/app/api/routes.py">Conversation API</a> · <a href="docs/adr/0001-at-least-once-delivery.md">ADR delivery semantics</a> · <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html">ALB idle timeout</a></p>
+      </section>
+
+      <section id="ai">
+        <span class="chapter">08 / Phương án B</span>
+        <h2>Chuyển từng thành phần AI</h2>
+        <figure class="diagram">
+          <figcaption>Các luồng phải kiểm thử khi chuyển sang Bedrock và dịch vụ RAG</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Sinh câu trả lời</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Agent / LangGraph</strong><small>Chọn nhánh và dựng prompt</small></li>
+              <li class="diagram-node"><strong>Adapter LLM</strong><small>Đọc cấu hình provider</small></li>
+              <li class="diagram-node diagram-target"><strong>Bedrock Converse</strong><small>Sinh câu trả lời</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Lập chỉ mục</p>
+            <ol class="diagram-path">
+              <li class="diagram-node diagram-data"><strong>PDF trong S3</strong><small>Tài liệu và metadata tenant</small></li>
+              <li class="diagram-node"><strong>Parse và chia đoạn</strong><small>Worker hoặc Knowledge Bases</small></li>
+              <li class="diagram-node"><strong>Embedding</strong><small>Cùng model cho ingest và query</small></li>
+              <li class="diagram-node diagram-target"><strong>Vector store</strong><small>OpenSearch hoặc Aurora + pgvector</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Tra cứu</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Câu hỏi và tenant</strong><small>Tenant đã xác thực ở backend</small></li>
+              <li class="diagram-node"><strong>Vector search hoặc Retrieve</strong><small>Lọc tài liệu theo tenant</small></li>
+              <li class="diagram-node diagram-target"><strong>Agent</strong><small>Dựng prompt và trả lời kèm nguồn</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">OCR tùy chọn</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>PDF scan nhiều trang</strong><small>Nguồn lưu ở S3</small></li>
+              <li class="diagram-node diagram-queue"><strong>Textract job</strong><small>Start và Get theo job ID</small></li>
+              <li class="diagram-node diagram-target"><strong>Text theo trang</strong><small>Đưa vào luồng lập chỉ mục</small></li>
+            </ol>
+          </div>
+        </figure>
+        <h3>OpenAI → Bedrock</h3>
+        <ol>
+          <li>Trong Bedrock Model Catalog, chọn model hỗ trợ <code>Converse</code> và Region hoặc inference profile phù hợp. Thử một prompt tiếng Việt với dữ liệu mẫu.</li>
+          <li>Thêm AWS SDK vào Agent. Cấp <code>bedrock:InvokeModel</code> cho resource model/profile theo cấu hình. Đặt biến mới như <code>BEDROCK_MODEL_ID</code> trong settings. Chọn provider bằng cấu hình và giữ chữ ký <code>answer(prompt, fallback=...)</code> để các nhánh FAQ/IT Advisor giữ contract.</li>
+          <li>Gọi <code>bedrock-runtime.converse(modelId=..., messages=[…], inferenceConfig={…})</code>, ghép các text block trong <code>output.message.content</code>. Bọc lời gọi SDK đồng bộ bằng <code>asyncio.to_thread</code> khi adapter là async, cấu hình timeout và retry rồi thử lỗi throttling, model bị từ chối và output rỗng.</li>
+          <li>Chạy cùng bộ eval cho hai provider, đo độ chính xác, trích dẫn, latency và chi phí. Nếu dùng Bedrock Guardrails, tạo phiên bản guardrail và thử riêng lọc input/output. Giữ kiểm tra role, tenant và approval ở service.</li>
+        </ol>
+        <p class="source"><a href="services/agent-service/app/llm/client.py">Adapter LLM</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html">Bedrock Converse</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html">Guardrails</a></p>
+
+        <h3>Qdrant → OpenSearch hoặc Aurora + pgvector</h3>
+        <ol>
+          <li>Chọn OpenSearch nếu muốn ưu tiên vector/hybrid search trong hệ tìm kiếm riêng. Chọn Aurora PostgreSQL + pgvector nếu muốn kết hợp truy vấn SQL với vector. Tạo index/table mới theo dimension của embedding model đã chọn.</li>
+          <li>Thay lớp <code>retrieval/qdrant.py</code> bằng adapter mới ở hai thao tác <code>upsert</code> và <code>search</code>. Giữ ID ổn định, <code>tenant_id</code>, text, nguồn, trang và phiên bản. Với OpenSearch, ký request bằng IAM và cấp data access. Với pgvector, bật extension và tạo index dùng toán tử cosine tương ứng.</li>
+          <li>Index dữ liệu từ S3 hoặc dữ liệu tài liệu đã trích xuất. Nếu đổi model embedding, dùng model mới cho cả ingest và query. Hiệu chỉnh score threshold theo backend mới và so kết quả từ từng tenant trước khi chuyển traffic.</li>
+          <li>Giữ chỉ mục cũ khi chạy song song. Chuyển bằng cấu hình sau khi metadata và top-k đạt, đồng thời đổi namespace hoặc xóa cache search để kết quả cũ không che khuất phép so sánh.</li>
+        </ol>
+        <p class="source"><a href="services/knowledge-service/app/retrieval/qdrant.py">Retrieval hiện tại</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-setup.html">Cấu hình vector store trên AWS</a></p>
+
+        <h3>Bedrock Knowledge Bases và Textract</h3>
+        <ol>
+          <li><strong>Knowledge Bases.</strong> Tạo bucket/prefix tài liệu, tạo Knowledge Base dùng dữ liệu S3, chọn embedding và vector store được hỗ trợ, rồi chạy sync. Ánh xạ metadata tenant từ lúc ingest. Dùng knowledge base riêng theo tenant khi cần ranh giới mạnh hơn, hoặc lọc metadata bắt buộc bằng tenant do backend xác thực.</li>
+          <li>Giữ endpoint nội bộ <code>/internal/v1/knowledge/search</code> và gọi <code>Retrieve</code> để Agent tiếp tục dựng prompt và trả nguồn. Ánh xạ text, nguồn, trang nếu có, version và score vào contract cũ. Xử lý job status trong Knowledge vì sync có thể chạy bất đồng bộ. Thử tài liệu đã cập nhật, đã xóa và truy vấn xuyên tenant trước cutover.</li>
+          <li><strong>Textract.</strong> Đối chiếu language/feature theo API và đo trên PDF scan tiếng Việt của dự án. Có thể giữ pypdf cho trang có text. Với PDF nhiều trang cần OCR, thiết kế nhánh S3 → <code>StartDocumentTextDetection</code> → nhận kết quả hoặc theo dõi job → <code>GetDocumentTextDetection</code> phân trang. Lưu job ID ngay khi bắt đầu, ánh xạ block dạng <code>LINE</code> về số trang, rồi chạy chunk/index.</li>
+          <li>Chọn một đường ingestion cho mỗi tài liệu. Khi chọn Knowledge Bases để quản lý parsing và chunking, chỉ thêm Textract nếu đầu ra của nó được dùng trong pipeline và có cách giữ nguồn/trang xuyên qua các bước.</li>
+        </ol>
+        <p class="source"><a href="https://docs.aws.amazon.com/bedrock/latest/userguide/kb-how-data.html">Bedrock ingestion</a> · <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve.html">Bedrock Retrieve</a> · <a href="https://docs.aws.amazon.com/textract/latest/dg/supported-languages.html">Ngôn ngữ Textract</a> · <a href="https://docs.aws.amazon.com/textract/latest/dg/async.html">Textract bất đồng bộ</a></p>
+      </section>
+
+      <section id="thay-the">
+        <span class="chapter">09 / Phương án C</span>
+        <h2>Thay xác thực, broker hoặc workflow</h2>
+        <figure class="diagram">
+          <figcaption>Bốn luồng chuyển đổi độc lập</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Đăng nhập Cognito</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Trình duyệt</strong><small>Mở managed login</small></li>
+              <li class="diagram-node"><strong>Cognito</strong><small>Authorization Code + PKCE</small></li>
+              <li class="diagram-node"><strong>Gateway</strong><small>Xác minh JWT</small></li>
+              <li class="diagram-node diagram-data"><strong>DB nghiệp vụ</strong><small>Ánh xạ sub, tenant và role</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Runtime AgentCore</p>
+            <ol class="diagram-path">
+              <li class="diagram-node diagram-queue"><strong>Broker</strong><small>Giao command</small></li>
+              <li class="diagram-node"><strong>Agent worker</strong><small>Chuyển run_id và tenant</small></li>
+              <li class="diagram-node"><strong>AgentCore Runtime</strong><small>Chạy LangGraph</small></li>
+              <li class="diagram-node diagram-target"><strong>Agent worker</strong><small>Phát event kết quả</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Command và event</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Outbox publisher</strong><small>Command → SQS / event → EventBridge</small></li>
+              <li class="diagram-node diagram-queue"><strong>SQS của consumer</strong><small>Nhận trực tiếp hoặc qua rule</small></li>
+              <li class="diagram-node diagram-target"><strong>Consumer</strong><small>Inbox + commit, rồi DeleteMessage</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Chờ phê duyệt</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Step Functions Standard</strong><small>Tạo bước chờ callback</small></li>
+              <li class="diagram-node"><strong>UI và backend</strong><small>Backend xác minh người duyệt</small></li>
+              <li class="diagram-node"><strong>Quyết định workflow</strong><small>Callback duyệt/từ chối hoặc hết hạn chờ</small></li>
+              <li class="diagram-node diagram-target"><strong>Conversation</strong><small>Đồng bộ trạng thái cho SSE</small></li>
+            </ol>
+          </div>
+        </figure>
+        <h3>Identity đăng nhập → Cognito User Pools</h3>
+        <ol>
+          <li>Tạo user pool và app client, cấu hình managed login với Authorization Code + PKCE và callback/logout URL của staging. Nếu dùng Google, thêm Google làm identity provider và cấu hình redirect Google → Cognito theo domain của user pool.</li>
+          <li>Đổi adapter đăng nhập/callback. Gateway xác minh chữ ký qua JWKS, issuer, hạn token, loại token và đối tượng phù hợp với loại token. Duy trì ánh xạ Cognito <code>sub</code> tới actor và tenant trong DB nghiệp vụ. Quyền admin và tenant lấy từ nguồn tin cậy của backend.</li>
+          <li>Lập kế hoạch chuyển tài khoản hiện hữu, ví dụ liên kết danh tính sau khi xác minh hoặc yêu cầu đặt lại mật khẩu theo luồng đã chọn. Giữ quyền Calendar, consent và refresh token trong luồng Calendar của ứng dụng. Kiểm thử đăng nhập mới, đăng xuất, token hết hạn, gán role và thu hồi quyền.</li>
+        </ol>
+        <p class="source"><a href="https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html">Cognito User Pools</a> · <a href="https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html">Xác minh JWT</a></p>
+
+        <h3>Agent worker → Bedrock AgentCore Runtime</h3>
+        <ol>
+          <li>Đóng gói entrypoint runtime gọi LangGraph đang có. Giữ <code>run_id</code>, tenant và correlation ID trong contract giữa worker và runtime. Cấp quyền gọi runtime cho worker, cấp quyền dữ liệu/model/tool cho runtime theo cách triển khai thực tế.</li>
+          <li>Chuyển một nhánh đọc như FAQ trước. Worker vẫn nhận command từ broker, gọi runtime và phát event kết quả. Chọn cách kết nối private tới Knowledge/RDS nếu runtime cần truy cập trực tiếp.</li>
+          <li>So sánh checkpoint, thời gian xử lý và hành vi khi retry. Nếu thêm AgentCore Memory, quy định dữ liệu được nhớ và thời hạn lưu. Checkpoint LangGraph, run và approval vẫn cần nguồn trạng thái tương ứng.</li>
+        </ol>
+        <p class="source"><a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html">AgentCore Runtime, Memory và Observability</a></p>
+
+        <h3>Amazon MQ → SQS và EventBridge</h3>
+        <ol>
+          <li>Map command tới một SQS queue của service đích, ví dụ một queue cho <code>ticket.create.requested</code>. Map event như <code>agent.run.completed</code> tới EventBridge event bus; rules chuyển tới các SQS queue của subscriber. Tạo DLQ cho luồng cần redrive.</li>
+          <li>Đổi lớp transport trong <code>assistant_platform.messaging</code>. Outbox publisher gửi message tới SQS hoặc gọi <code>PutEvents</code> và kiểm tra kết quả từng entry. Consumer nhận message, parse envelope hiện tại, ghi inbox và nghiệp vụ trong cùng transaction, rồi <code>DeleteMessage</code> sau commit.</li>
+          <li>Đặt visibility timeout theo thời gian worker xử lý hoặc gia hạn trong lúc chạy. Bảo toàn <code>message_id</code>, <code>command_id</code> và <code>correlation_id</code>. Nếu nghiệp vụ yêu cầu thứ tự, thiết kế message group riêng và xác minh toàn bộ tuyến cho luồng đó. Thử duplicate, out-of-order, DLQ và redrive trên queue thử trước khi chuyển publisher.</li>
+          <li>Chuyển từng nhóm command/event. Dừng publisher ở nguồn trong cửa sổ cutover, đối soát outbox đã gửi và queue còn tồn, sau đó chuyển tuyến. Nếu chạy hai transport để kiểm chứng, dùng subscriber quan sát riêng hoặc cơ chế dùng chung ID và dedup có kiểm soát.</li>
+        </ol>
+        <p class="source"><a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html">Transactional outbox trên AWS</a> · <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html">SQS visibility timeout</a> · <a href="https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-targets.html">EventBridge targets</a></p>
+
+        <h3>Approval → Step Functions Standard</h3>
+        <ol>
+          <li>Mô hình hóa state machine <code>Validate → Request approval → Apply decision → Execute → Report result</code>. Tạo bước chờ bằng callback task token với integration hỗ trợ <code>.waitForTaskToken</code>, gắn deadline, nhánh từ chối và nhánh timeout.</li>
+          <li>Ghi quan hệ <code>approval_id</code> ↔ task token ở backend. UI gửi quyết định theo <code>approval_id</code>. Backend xác minh actor, tenant, trạng thái và cập nhật workflow qua API callback. Giới hạn role được gọi callback, bảo vệ task token như secret.</li>
+          <li>Đồng bộ trạng thái kết quả vào Conversation để UI tiếp tục đọc snapshot/SSE. Giữ command idempotent khi gọi Ticket/Booking và thử phê duyệt hai lần, token hết hạn và retry bước thực thi.</li>
+        </ol>
+        <p class="source"><a href="https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html">Step Functions callback task token</a> · <a href="services/agent-service/app/application/commands/runs.py">Luồng approval hiện tại</a></p>
+      </section>
+
+      <section id="van-hanh">
+        <span class="chapter">10 / Vận hành</span>
+        <h2>Theo dõi, chuyển dữ liệu và quay lui</h2>
+        <figure class="diagram">
+          <figcaption>Các điểm quyết định khi phát hành và rollback</figcaption>
+          <div class="diagram-lane">
+            <p class="diagram-label">Chuẩn bị cutover</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Chốt bản chạy cũ</strong><small>ECS revision, frontend, cấu hình</small></li>
+              <li class="diagram-node diagram-data"><strong>Sao lưu và diễn tập</strong><small>RDS, object, chỉ mục</small></li>
+              <li class="diagram-node diagram-target"><strong>Đối soát dữ liệu</strong><small>Outbox, queue và run đang xử lý</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Chuyển và theo dõi</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Chuyển DNS hoặc cấu hình</strong><small>Theo cửa sổ cutover</small></li>
+              <li class="diagram-node"><strong>Chạy lại smoke test</strong><small>FAQ, approval, booking và SSE</small></li>
+              <li class="diagram-node diagram-target"><strong>CloudWatch</strong><small>Theo dõi lỗi, log, queue và DB</small></li>
+            </ol>
+          </div>
+          <div class="diagram-lane">
+            <p class="diagram-label">Khi cần rollback</p>
+            <ol class="diagram-path">
+              <li class="diagram-node"><strong>Dừng chuyển đổi</strong><small>Xác định phần đã ghi dữ liệu</small></li>
+              <li class="diagram-node"><strong>Đối soát trạng thái</strong><small>DB mới, message chưa ACK</small></li>
+              <li class="diagram-node diagram-target"><strong>Quay lui có kiểm soát</strong><small>App revision hoặc phục hồi dữ liệu</small></li>
+            </ol>
+          </div>
+        </figure>
+        <ul>
+          <li><strong>CloudWatch.</strong> Xem ALB target health, 4xx/5xx, ECS stopped tasks, DB connections, cache memory và queue depth theo số liệu broker cung cấp. Bổ sung metric số outbox chưa gửi, tuổi bản ghi cũ nhất, run chờ quá lâu và DLQ depth nếu broker/engine không cung cấp sẵn. Nối log theo <code>run_id</code> hoặc <code>correlation_id</code>.</li>
+          <li><strong>Chẩn đoán theo triệu chứng.</strong> Target unhealthy → task logs, port/SG và <code>/health/live</code>. Run đứng ở queued → outbox publisher, routing/binding và consumer. RAG thiếu nguồn → job status, object, Qdrant index/metadata và Redis. OAuth 401/redirect lỗi → cookie, forwarding, callback URI và Identity log. Booking lỗi schema → kiểm tra extension và constraint.</li>
+          <li><strong>CI/CD và IaC.</strong> Đưa VPC, security group, IAM, RDS, broker, ECS, CloudFront và alarms vào Terraform/CDK/CloudFormation sau khi xác nhận topology. CodeBuild hoặc CI hiện có chạy lint/test, build/push image đã ghim phiên bản, đăng ký task revision và chạy smoke test. Giữ secret trong Secrets Manager khi chạy pipeline.</li>
+          <li><strong>Cutover dữ liệu cũ.</strong> Backup RDS đích, dump/restore thử từng DB cùng quyền sở hữu phù hợp, copy S3 object theo đúng key và tái index nếu cần. Đóng ghi hoặc có cơ chế đồng bộ, chốt thời điểm chuyển, đối soát outbox/broker rồi cập nhật DNS/cấu hình. Xác minh số record, object và run đang xử lý sau chuyển đổi.</li>
+          <li><strong>Rollback.</strong> Ghi trước revision ECS, bản frontend, endpoint nguồn và snapshot. Nếu schema tương thích, redeploy revision trước và khôi phục HTML trỏ về asset cũ. Nếu đã ghi dữ liệu lên DB mới hoặc đổi schema, duyệt phương án đồng bộ/restore theo thời điểm để tránh mất record. Khi rollback broker, đối soát message chưa ACK và outbox đã publish trước khi bật lại publisher nguồn.</li>
+          <li><strong>Chi phí staging.</strong> Kiểm tra ECS, RDS, Amazon MQ, ElastiCache, NAT, EC2/EBS, OpenSearch nếu dùng, CloudWatch và request/model usage. Đặt AWS Budget, tag môi trường và lịch dọn staging theo nhu cầu giữ dữ liệu.</li>
+        </ul>
+        <p class="note">Mốc hoàn thành của bản staging là một run FAQ có nguồn, một ticket được duyệt tạo đúng một lần, một cặp booking trùng bị DB từ chối và một kết nối SSE phát lại đúng cursor. Lưu kết quả cùng image tag và phiên bản cấu hình để đối chiếu khi nâng cấp.</p>
+        <p class="source"><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html">CloudWatch</a> · <a href="https://docs.aws.amazon.com/codebuild/latest/userguide/welcome.html">CodeBuild</a> · <a href="https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html">AWS Budgets</a></p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,2 @@
+class UnsafeInputError(Exception):
+    pass

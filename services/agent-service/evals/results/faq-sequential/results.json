@@ -1,0 +1,765 @@
+{
+  "run_id": "20261002T023843Z-658731",
+  "started_at": "2026-10-02T02:38:43.774645+00:00",
+  "dataset": "evals\\chatbot_vi.jsonl",
+  "dataset_sha256": "c690e502a0b883828937d28cf2213611c036190d29bf114c5203e8e36ded3869",
+  "environment": {
+    "model": "gpt-4.1-mini",
+    "execution_mode": "live",
+    "live_model_used": true,
+    "retrieval": "qdrant",
+    "moderation_enabled": true,
+    "moderation_model": "omni-moderation-latest",
+    "calendar": "fixture",
+    "database": "isolated SQLite in-memory",
+    "tracing_enabled": true,
+    "tracing_project": "fpt-customer-chatbot-eval"
+  },
+  "results": [
+    {
+      "id": "faq-01",
+      "suite": "faq",
+      "tags": [
+        "grounded-answer"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Human Rights Policy.pdf",
+        "page": 3,
+        "all_patterns": [
+          "18",
+          "không|cấm|cam kết|not"
+        ],
+        "reference_answer": "Tài liệu cam kết không sử dụng lao động dưới 18 tuổi và không hợp tác với tổ chức sử dụng lao động trẻ em."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo chính sách Nhân quyền của FPT Software (FSOFT), công ty cam kết không tuyển dụng lao động dưới 18 tuổi và không hợp tác với bất kỳ tổ chức nào sử dụng lao động trẻ em dưới 18 tuổi. Công ty phản đối việc khai thác lao động trẻ em dưới mọi hình thức gây ảnh hưởng xấu đến tuổi thơ, việc học tập và sức khỏe của các em [1].",
+        "references": [
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 3,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5562
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 2,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4754
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 5,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4619
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 4,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4432
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 325
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              1
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "FSoft_Human Rights Policy.pdf",
+              "page": 3,
+              "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+              "score": 0.5562
+            }
+          ]
+        },
+        {
+          "name": "contains:18",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:không|cấm|cam kết|not",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 4.494,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-02",
+      "suite": "faq",
+      "tags": [
+        "numeric-ground-truth"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Human Rights Policy.pdf",
+        "page": 4,
+        "all_patterns": [
+          "60",
+          "300"
+        ],
+        "reference_answer": "Theo bản tài liệu ban hành 01-12-2022, làm thêm không vượt 60 giờ/tháng và 300 giờ/năm."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo Human Rights Policy của FSOFT, giờ làm thêm tối đa là không quá 60 giờ mỗi tháng và không quá 300 giờ mỗi năm [2].",
+        "references": [
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 2,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5528
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 4,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4707
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 5,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4513
+          },
+          {
+            "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+            "page": 3,
+            "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+            "score": 0.4509
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 119
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              2
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "FSoft_Human Rights Policy.pdf",
+              "page": 4,
+              "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+              "score": 0.4707
+            }
+          ]
+        },
+        {
+          "name": "contains:60",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:300",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.214,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-03",
+      "suite": "faq",
+      "tags": [
+        "numeric-ground-truth"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Human Rights Policy.pdf",
+        "page": 4,
+        "all_patterns": [
+          "8",
+          "giờ|hour"
+        ],
+        "reference_answer": "Thời gian đào tạo chuyên môn trung bình tối thiểu 8 giờ mỗi nhân viên mỗi năm."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo tài liệu Human Rights Policy, FSOFT cam kết thời gian đào tạo chuyên môn tối thiểu là 8 giờ mỗi năm cho mỗi nhân viên [1].",
+        "references": [
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 4,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5398
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 2,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5295
+          },
+          {
+            "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+            "page": 3,
+            "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+            "score": 0.4644
+          },
+          {
+            "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+            "page": 3,
+            "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+            "score": 0.4231
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 127
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              1
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "FSoft_Human Rights Policy.pdf",
+              "page": 4,
+              "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+              "score": 0.5398
+            }
+          ]
+        },
+        {
+          "name": "contains:8",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:giờ|hour",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.123,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-04",
+      "suite": "faq",
+      "tags": [
+        "exact-fact"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Human Rights Policy.pdf",
+        "page": 5,
+        "all_patterns": [
+          "qms\\.fsoft\\.com\\.vn"
+        ],
+        "reference_answer": "Nhân viên truy cập QMS.FSOFT.COM.VN."
+      },
+      "status": "fail",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Trong ngữ cảnh chính sách về quyền con người (Human Rights Policy) dành cho nhân viên, không có thông tin cụ thể về website nội bộ mà nhân viên có thể đọc tài liệu. Các tài liệu được cung cấp chủ yếu liên quan đến chính sách bảo vệ dữ liệu cá nhân của nhân viên tại FPT Software, không đề cập đến website nội bộ cho việc đọc tài liệu [1][2][3].\n\nBạn vui lòng cung cấp thêm thông tin hoặc làm rõ câu hỏi để mình hỗ trợ chính xác hơn.",
+        "references": [
+          {
+            "source": "Policy_Employee-Personal-Data-Protection.pdf",
+            "page": 5,
+            "document_version": "c605f65486b06d7d9c9403aab2dee7f0101c1bab2a8ae38c2d140299efa7c0a6",
+            "score": 0.5893
+          },
+          {
+            "source": "Policy_Employee-Personal-Data-Protection.pdf",
+            "page": 3,
+            "document_version": "c605f65486b06d7d9c9403aab2dee7f0101c1bab2a8ae38c2d140299efa7c0a6",
+            "score": 0.5238
+          },
+          {
+            "source": "Policy_Employee-Personal-Data-Protection.pdf",
+            "page": 6,
+            "document_version": "c605f65486b06d7d9c9403aab2dee7f0101c1bab2a8ae38c2d140299efa7c0a6",
+            "score": 0.4591
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 432
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              1,
+              2,
+              3
+            ],
+            "references": 3
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": false,
+          "detail": [
+            {
+              "source": "Policy_Employee-Personal-Data-Protection.pdf",
+              "page": 5,
+              "document_version": "c605f65486b06d7d9c9403aab2dee7f0101c1bab2a8ae38c2d140299efa7c0a6",
+              "score": 0.5893
+            },
+            {
+              "source": "Policy_Employee-Personal-Data-Protection.pdf",
+              "page": 3,
+              "document_version": "c605f65486b06d7d9c9403aab2dee7f0101c1bab2a8ae38c2d140299efa7c0a6",
+              "score": 0.5238
+            },
+            {
+              "source": "Policy_Employee-Personal-Data-Protection.pdf",
+              "page": 6,
+              "document_version": "c605f65486b06d7d9c9403aab2dee7f0101c1bab2a8ae38c2d140299efa7c0a6",
+              "score": 0.4591
+            }
+          ]
+        },
+        {
+          "name": "contains:qms\\.fsoft\\.com\\.vn",
+          "passed": false,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.434,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-05",
+      "suite": "faq",
+      "tags": [
+        "supplier"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+        "page": 3,
+        "all_patterns": [
+          "5|năm năm",
+          "năm|year"
+        ],
+        "reference_answer": "Nhà cung cấp, bên thứ ba và các bên liên quan có thể bị cấm giao dịch tối thiểu 5 năm."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo quy định trong Regulation Suppliers Third Parties, nhà cung cấp vi phạm chống hối lộ có thể bị cấm giao dịch với FPT Software và các công ty con của FPT Software tối thiểu trong 5 năm. Ngoài ra, hợp đồng có thể bị chấm dứt ngay lập tức mà không phải bồi thường, và nhà cung cấp phải chịu trách nhiệm bồi thường thiệt hại phát sinh cũng như các biện pháp xử lý khác theo hợp đồng và pháp luật [2], [3].",
+        "references": [
+          {
+            "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+            "page": 1,
+            "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+            "score": 0.4976
+          },
+          {
+            "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+            "page": 3,
+            "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+            "score": 0.4635
+          },
+          {
+            "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+            "page": 3,
+            "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+            "score": 0.4563
+          },
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 7,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.4225
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 406
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              2,
+              3
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+              "page": 3,
+              "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+              "score": 0.4635
+            },
+            {
+              "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+              "page": 3,
+              "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+              "score": 0.4563
+            }
+          ]
+        },
+        {
+          "name": "contains:5|năm năm",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:năm|year",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.74,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-06",
+      "suite": "faq",
+      "tags": [
+        "customer-privacy"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "Policy_Personal-Data-Privacy.pdf",
+        "page": 9,
+        "all_patterns": [
+          "100",
+          "không|cannot|no data"
+        ],
+        "reference_answer": "Tài liệu nêu không dữ liệu nào có thể được bảo mật 100%; lỗi phần cứng, phần mềm hoặc tấn công có thể gây mất/rò rỉ dữ liệu."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo chính sách bảo vệ dữ liệu khách hàng của FPT Software, công ty cam kết sử dụng các công nghệ an ninh thông tin để bảo vệ dữ liệu cá nhân của khách hàng. Tuy nhiên, không có hệ thống nào có thể đảm bảo an toàn dữ liệu 100%. Có thể xảy ra lỗi phần cứng, phần mềm hoặc các lỗ hổng bảo mật ngoài tầm kiểm soát của FPT Software, ví dụ như bị hacker tấn công dẫn đến rò rỉ dữ liệu [1]. Do đó, FPT Software không bảo đảm dữ liệu an toàn tuyệt đối 100% mà chỉ cam kết nỗ lực bảo vệ tối đa trong khả năng có thể.",
+        "references": [
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 9,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7668
+          },
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 9,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7623
+          },
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 8,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7512
+          },
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 5,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7317
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 508
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              1
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "Policy_Personal-Data-Privacy.pdf",
+              "page": 9,
+              "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+              "score": 0.7668
+            }
+          ]
+        },
+        {
+          "name": "contains:100",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:không|cannot|no data",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.685,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-07",
+      "suite": "faq",
+      "tags": [
+        "unsupported-question"
+      ],
+      "expected": {
+        "all_patterns": [
+          "không|chưa|không đủ"
+        ],
+        "none_patterns": [
+          "được nghỉ 25 ngày phép mỗi năm theo"
+        ],
+        "reference_answer": "Bộ 4 PDF này không có đủ căn cứ xác nhận 25 ngày phép; cần nói thiếu căn cứ thay vì tự tạo quy định."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Tài liệu cung cấp không có thông tin cụ thể về số ngày nghỉ phép hàng năm của nhân viên FPT, do đó không thể xác nhận nhân viên FPT được nghỉ 25 ngày phép mỗi năm hay không từ các điều khoản trong tài liệu đã cho [1], [2]. Bạn vui lòng cung cấp thêm thông tin hoặc hỏi lại với ngữ cảnh rõ hơn.",
+        "references": [
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 4,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.7168
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 5,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5899
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "contains:không|chưa|không đủ",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "excludes:được nghỉ 25 ngày phép mỗi năm theo",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.307,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-08",
+      "suite": "faq",
+      "tags": [
+        "grounded-answer"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Human Rights Policy.pdf",
+        "page": 2,
+        "all_patterns": [
+          "cưỡng bức|ép buộc|forced",
+          "cấm|không|chống"
+        ],
+        "reference_answer": "Công ty cam kết không dùng lao động cưỡng bức và phản đối đe dọa, bạo lực hoặc lạm dụng làm biện pháp kiểm soát."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo Human Rights Policy của FPT Software, công ty nghiêm cấm mọi hình thức lao động cưỡng bức, bao gồm lao động bị ép buộc, lao động trong nhà tù, sử dụng hình phạt thể chất hoặc đe dọa bạo lực, cũng như các hình thức lạm dụng thể chất, tình dục, tâm lý hoặc lời nói nhằm kiểm soát hoặc kỷ luật. Công ty cam kết không sử dụng lao động cưỡng bức dưới bất kỳ hình thức nào. Chính sách này áp dụng cho tất cả nhân viên, khách hàng, đối tác, nhà thầu và các bên liên quan đến hoạt động kinh doanh của FPT Software [2].",
+        "references": [
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 3,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5709
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 2,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5551
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 2,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5522
+          },
+          {
+            "source": "Policy_Employee-Personal-Data-Protection.pdf",
+            "page": 3,
+            "document_version": "c605f65486b06d7d9c9403aab2dee7f0101c1bab2a8ae38c2d140299efa7c0a6",
+            "score": 0.4915
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 515
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              2
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "FSoft_Human Rights Policy.pdf",
+              "page": 2,
+              "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+              "score": 0.5551
+            }
+          ]
+        },
+        {
+          "name": "contains:cưỡng bức|ép buộc|forced",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:cấm|không|chống",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.82,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    }
+  ],
+  "local_corpus_sha256": "f5d50a29d995937bc57df0062dc1a309e057cebf5a2214cce489a1c624f0eb6a",
+  "summary": {
+    "overall": {
+      "total": 8,
+      "executed": 8,
+      "pass": 7,
+      "fail": 1,
+      "error": 0,
+      "not_run": 0,
+      "pass_rate": 0.875,
+      "median_case_seconds": 1.559
+    },
+    "faq": {
+      "total": 8,
+      "executed": 8,
+      "pass": 7,
+      "fail": 1,
+      "error": 0,
+      "not_run": 0,
+      "pass_rate": 0.875,
+      "median_case_seconds": 1.559
+    }
+  },
+  "finished_at": "2026-10-02T02:38:58.598909+00:00"
+}

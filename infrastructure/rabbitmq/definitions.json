@@ -1,0 +1,52 @@
+{
+  "users": [
+    {
+      "name": "app",
+      "password_hash": "__RABBITMQ_PASSWORD_HASH__",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["management"]
+    }
+  ],
+  "vhosts": [{"name": "app"}],
+  "permissions": [
+    {"user": "app", "vhost": "app", "configure": ".*", "write": ".*", "read": ".*"}
+  ],
+  "exchanges": [
+    {"name": "app.commands", "vhost": "app", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "app.events", "vhost": "app", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "app.retry", "vhost": "app", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "app.dead-letter", "vhost": "app", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {}}
+  ],
+  "queues": [
+    {"name": "agent.run.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "app.dead-letter"}},
+    {"name": "agent.resume.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "app.dead-letter"}},
+    {"name": "ticket.commands.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "app.dead-letter"}},
+    {"name": "booking.commands.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "app.dead-letter"}},
+    {"name": "knowledge.ingest.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "app.dead-letter"}},
+    {"name": "agent.tool-results.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "app.dead-letter"}},
+    {"name": "conversation.agent-events.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "app.dead-letter"}},
+    {"name": "knowledge.updated.agent.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum"}},
+    {"name": "app.retry.5s.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-message-ttl": 5000, "x-dead-letter-exchange": "app.commands"}},
+    {"name": "app.retry.30s.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-message-ttl": 30000, "x-dead-letter-exchange": "app.commands"}},
+    {"name": "app.retry.120s.q", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-message-ttl": 120000, "x-dead-letter-exchange": "app.commands"}},
+    {"name": "app.dlq", "vhost": "app", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "quorum"}}
+  ],
+  "bindings": [
+    {"source": "app.commands", "vhost": "app", "destination": "agent.run.q", "destination_type": "queue", "routing_key": "agent.run.requested", "arguments": {}},
+    {"source": "app.commands", "vhost": "app", "destination": "agent.resume.q", "destination_type": "queue", "routing_key": "agent.resume.requested", "arguments": {}},
+    {"source": "app.commands", "vhost": "app", "destination": "ticket.commands.q", "destination_type": "queue", "routing_key": "ticket.create.requested", "arguments": {}},
+    {"source": "app.commands", "vhost": "app", "destination": "booking.commands.q", "destination_type": "queue", "routing_key": "booking.create.requested", "arguments": {}},
+    {"source": "app.commands", "vhost": "app", "destination": "knowledge.ingest.q", "destination_type": "queue", "routing_key": "knowledge.ingest.requested", "arguments": {}},
+    {"source": "app.events", "vhost": "app", "destination": "agent.tool-results.q", "destination_type": "queue", "routing_key": "ticket.created", "arguments": {}},
+    {"source": "app.events", "vhost": "app", "destination": "agent.tool-results.q", "destination_type": "queue", "routing_key": "ticket.create.rejected", "arguments": {}},
+    {"source": "app.events", "vhost": "app", "destination": "agent.tool-results.q", "destination_type": "queue", "routing_key": "booking.created", "arguments": {}},
+    {"source": "app.events", "vhost": "app", "destination": "agent.tool-results.q", "destination_type": "queue", "routing_key": "booking.create.rejected", "arguments": {}},
+    {"source": "app.events", "vhost": "app", "destination": "conversation.agent-events.q", "destination_type": "queue", "routing_key": "agent.run.*", "arguments": {}},
+    {"source": "app.events", "vhost": "app", "destination": "conversation.agent-events.q", "destination_type": "queue", "routing_key": "agent.approval.requested", "arguments": {}},
+    {"source": "app.events", "vhost": "app", "destination": "knowledge.updated.agent.q", "destination_type": "queue", "routing_key": "knowledge.updated", "arguments": {}},
+    {"source": "app.retry", "vhost": "app", "destination": "app.retry.5s.q", "destination_type": "queue", "routing_key": "5s", "arguments": {}},
+    {"source": "app.retry", "vhost": "app", "destination": "app.retry.30s.q", "destination_type": "queue", "routing_key": "30s", "arguments": {}},
+    {"source": "app.retry", "vhost": "app", "destination": "app.retry.120s.q", "destination_type": "queue", "routing_key": "120s", "arguments": {}},
+    {"source": "app.dead-letter", "vhost": "app", "destination": "app.dlq", "destination_type": "queue", "routing_key": "#", "arguments": {}}
+  ]
+}

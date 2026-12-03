@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://assistant.local/contracts/message-envelope.schema.json",
+  "title": "MessageEnvelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["message_id", "type", "schema_version", "occurred_at", "producer", "tenant_id", "payload"],
+  "properties": {
+    "message_id": {"type": "string", "format": "uuid"},
+    "type": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]+$"},
+    "schema_version": {"type": "integer", "minimum": 1},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "producer": {"type": "string", "minLength": 1},
+    "correlation_id": {"type": ["string", "null"], "maxLength": 128},
+    "causation_id": {"type": ["string", "null"], "format": "uuid"},
+    "tenant_id": {"type": "string", "minLength": 1},
+    "actor_id": {"type": ["string", "null"]},
+    "traceparent": {"type": ["string", "null"], "maxLength": 255},
+    "payload": {"type": "object"}
+  }
+}

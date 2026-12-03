@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1f3a" />
+    <title>Quản trị · FPT Assist</title>
+    <link rel="stylesheet" href="/static/admin.css?v=admin-rbac-v1-20261023" />
+  </head>
+  <body>
+    <header class="admin-header">
+      <a class="brand" href="/" aria-label="Về trang chat">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span><strong>FPT Assist</strong><small>Administration</small></span>
+      </a>
+      <div class="header-account">
+        <span><strong id="admin-name">Đang tải…</strong><small id="admin-email"></small></span>
+        <a class="button secondary" href="/">Về trang chat</a>
+        <button class="button secondary" id="logout-button" type="button">Đăng xuất</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <section class="page-heading">
+        <div><p class="eyebrow">Hệ thống vận hành</p><h1>Quản trị dịch vụ</h1></div>
+        <p>Quản lý quyền truy cập, yêu cầu hỗ trợ và lịch đặt phòng trên một màn hình.</p>
+      </section>
+
+      <section class="summary-grid" aria-label="Tổng quan">
+        <article><span>Người dùng</span><strong id="users-count">—</strong><small id="active-users-count">— đang hoạt động</small></article>
+        <article><span>Ticket</span><strong id="tickets-count">—</strong><small id="open-tickets-count">— đang chờ</small></article>
+        <article><span>Booking</span><strong id="bookings-count">—</strong><small id="scheduled-bookings-count">— đã lên lịch</small></article>
+      </section>
+
+      <section class="workspace">
+        <nav class="tabs" aria-label="Khu vực quản trị">
+          <button class="tab is-active" type="button" data-tab="users" aria-selected="true">Người dùng</button>
+          <button class="tab" type="button" data-tab="tickets" aria-selected="false">Ticket</button>
+          <button class="tab" type="button" data-tab="bookings" aria-selected="false">Booking</button>
+        </nav>
+
+        <div class="toolbar">
+          <form id="search-form" role="search">
+            <label class="sr-only" for="search-input">Tìm kiếm</label>
+            <input id="search-input" type="search" maxlength="200" placeholder="Tìm theo email, tên hoặc mã…" />
+            <button class="button primary" type="submit">Tìm kiếm</button>
+          </form>
+          <label class="filter" id="status-filter-wrap" hidden>
+            <span>Trạng thái</span>
+            <select id="status-filter"><option value="">Tất cả</option></select>
+          </label>
+          <span class="result-count" id="result-count">Đang tải…</span>
+        </div>
+
+        <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+        <div class="table-shell" id="table-shell" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <script src="/static/admin.js?v=admin-rbac-v1-20261023" defer></script>
+  </body>
+</html>

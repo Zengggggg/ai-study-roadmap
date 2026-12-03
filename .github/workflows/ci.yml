@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/astral-sh/uv:python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - gateway
+          - services/identity-service
+          - services/conversation-service
+          - services/agent-service
+          - services/ticket-service
+          - services/booking-service
+          - services/knowledge-service
+    env:
+      UV_LINK_MODE: copy
+      DATABASE_URL: postgresql+asyncpg://ci:ci@127.0.0.1:5432/ci
+      INTERNAL_SERVICE_TOKEN: ci-only-not-a-deployment-credential
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - working-directory: ${{ matrix.project }}
+        run: |
+          uv sync --locked --extra dev
+          uv run --no-sync python -m pytest -q tests
+
+  architecture-and-release:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/astral-sh/uv:python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: uvx --from pytest==8.4.2 pytest -q tests/architecture ci/test_ecs_release.py
+
+  frontend:
+    runs-on: ubuntu-24.04
+    container: node:22-bookworm-slim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - working-directory: frontend
+        run: |
+          npm ci
+          npm run build

@@ -1,0 +1,4 @@
+name = "identity-service"
+entrypoint = "app.main:app"
+database = "identity_db"
+worker = false

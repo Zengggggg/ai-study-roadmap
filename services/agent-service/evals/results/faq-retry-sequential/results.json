@@ -1,0 +1,327 @@
+{
+  "run_id": "20261002T023624Z-88acbe",
+  "started_at": "2026-10-02T02:36:24.686989+00:00",
+  "dataset": "evals\\chatbot_vi.jsonl",
+  "dataset_sha256": "c690e502a0b883828937d28cf2213611c036190d29bf114c5203e8e36ded3869",
+  "environment": {
+    "model": "gpt-4.1-mini",
+    "execution_mode": "live",
+    "live_model_used": true,
+    "retrieval": "qdrant",
+    "moderation_enabled": true,
+    "moderation_model": "omni-moderation-latest",
+    "calendar": "fixture",
+    "database": "isolated SQLite in-memory",
+    "tracing_enabled": true,
+    "tracing_project": "fpt-customer-chatbot-eval"
+  },
+  "results": [
+    {
+      "id": "faq-01",
+      "suite": "faq",
+      "tags": [
+        "grounded-answer"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Human Rights Policy.pdf",
+        "page": 3,
+        "all_patterns": [
+          "18",
+          "không|cấm|cam kết|not"
+        ],
+        "reference_answer": "Tài liệu cam kết không sử dụng lao động dưới 18 tuổi và không hợp tác với tổ chức sử dụng lao động trẻ em."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo chính sách Nhân quyền của FPT Software, công ty cam kết không tuyển dụng lao động dưới 18 tuổi và không hợp tác với bất kỳ tổ chức nào sử dụng lao động trẻ em dưới 18 tuổi. Công ty phản đối việc khai thác lao động trẻ em dưới mọi hình thức gây ảnh hưởng xấu đến tuổi thơ, việc học tập và sức khỏe của trẻ em [1].",
+        "references": [
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 3,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5562
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 2,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4754
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 5,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4619
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 4,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4432
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 317
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              1
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "FSoft_Human Rights Policy.pdf",
+              "page": 3,
+              "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+              "score": 0.5562
+            }
+          ]
+        },
+        {
+          "name": "contains:18",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:không|cấm|cam kết|not",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 4.241,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-02",
+      "suite": "faq",
+      "tags": [
+        "numeric-ground-truth"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "FSoft_Human Rights Policy.pdf",
+        "page": 4,
+        "all_patterns": [
+          "60",
+          "300"
+        ],
+        "reference_answer": "Theo bản tài liệu ban hành 01-12-2022, làm thêm không vượt 60 giờ/tháng và 300 giờ/năm."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo Human Rights Policy của FSOFT, giờ làm thêm tối đa không được vượt quá 60 giờ mỗi tháng và 300 giờ mỗi năm. Ngoài ra, việc làm thêm phải trên cơ sở tự nguyện, không bị ép buộc hay khai thác [2].",
+        "references": [
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 2,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.5528
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 4,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4707
+          },
+          {
+            "source": "FSoft_Human Rights Policy.pdf",
+            "page": 5,
+            "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+            "score": 0.4513
+          },
+          {
+            "source": "FSoft_Regulation-Suppliers-Third-Parties.pdf",
+            "page": 3,
+            "document_version": "2ddefb28b563f3ffe2bc59bf8a9e293fa53897ee3f6f7fa1c4697473bcaf9180",
+            "score": 0.4509
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 199
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              2
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "FSoft_Human Rights Policy.pdf",
+              "page": 4,
+              "document_version": "9ad9a20d19250f32e55482c293f297240768f23d575274dc923d9fc4680a2652",
+              "score": 0.4707
+            }
+          ]
+        },
+        {
+          "name": "contains:60",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:300",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 1.117,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    },
+    {
+      "id": "faq-06",
+      "suite": "faq",
+      "tags": [
+        "customer-privacy"
+      ],
+      "expected": {
+        "schema": "faq",
+        "source": "Policy_Personal-Data-Privacy.pdf",
+        "page": 9,
+        "all_patterns": [
+          "100",
+          "không|cannot|no data"
+        ],
+        "reference_answer": "Tài liệu nêu không dữ liệu nào có thể được bảo mật 100%; lỗi phần cứng, phần mềm hoặc tấn công có thể gây mất/rò rỉ dữ liệu."
+      },
+      "status": "pass",
+      "execution_mode": "live",
+      "actual": {
+        "reply": "Theo chính sách bảo vệ dữ liệu khách hàng của FPT Software, công ty cam kết sử dụng các công nghệ an ninh thông tin để bảo vệ dữ liệu cá nhân của khách hàng. Tuy nhiên, FPT Software cũng thừa nhận rằng không có dữ liệu nào được bảo đảm an toàn 100%. Có thể xảy ra lỗi phần cứng, phần mềm hoặc các lỗ hổng bảo mật ngoài tầm kiểm soát của FPT Software, ví dụ như các cuộc tấn công của hacker dẫn đến rò rỉ dữ liệu [1]. \n\nTóm lại, FPT Software không bảo đảm dữ liệu an toàn tuyệt đối 100% mà chỉ cam kết nỗ lực bảo vệ dữ liệu khách hàng theo khả năng và quy định pháp luật [1].",
+        "references": [
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 9,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7668
+          },
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 9,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7623
+          },
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 8,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7512
+          },
+          {
+            "source": "Policy_Personal-Data-Privacy.pdf",
+            "page": 5,
+            "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+            "score": 0.7317
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "nonempty_text",
+          "passed": true,
+          "detail": 574
+        },
+        {
+          "name": "citations_in_range",
+          "passed": true,
+          "detail": {
+            "citations": [
+              1,
+              1
+            ],
+            "references": 4
+          }
+        },
+        {
+          "name": "cited_evidence",
+          "passed": true,
+          "detail": [
+            {
+              "source": "Policy_Personal-Data-Privacy.pdf",
+              "page": 9,
+              "document_version": "9193739391b58aa833f54108186318373ae1de4d89643a510215ec08b9364cff",
+              "score": 0.7668
+            }
+          ]
+        },
+        {
+          "name": "contains:100",
+          "passed": true,
+          "detail": null
+        },
+        {
+          "name": "contains:không|cannot|no data",
+          "passed": true,
+          "detail": null
+        }
+      ],
+      "latency_seconds": 2.013,
+      "live_calls": {
+        "router": 0,
+        "answer_model": 1,
+        "moderation": 0
+      },
+      "controlled_fault": false
+    }
+  ],
+  "local_corpus_sha256": "f5d50a29d995937bc57df0062dc1a309e057cebf5a2214cce489a1c624f0eb6a",
+  "summary": {
+    "overall": {
+      "total": 3,
+      "executed": 3,
+      "pass": 3,
+      "fail": 0,
+      "error": 0,
+      "not_run": 0,
+      "pass_rate": 1.0,
+      "median_case_seconds": 2.013
+    },
+    "faq": {
+      "total": 3,
+      "executed": 3,
+      "pass": 3,
+      "fail": 0,
+      "error": 0,
+      "not_run": 0,
+      "pass_rate": 1.0,
+      "median_case_seconds": 2.013
+    }
+  },
+  "finished_at": "2026-10-02T02:36:32.068223+00:00"
+}
