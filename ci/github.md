@@ -28,7 +28,11 @@ Tạo các stack theo cấu hình của môi trường.
   trên một ECS container instance private, dùng EBS cho dữ liệu RabbitMQ và
   Qdrant. Các ECS app service chạy trên Fargate.
 
-Tạo stack workload với `InitialDesiredCount=0`, dùng các output
+Tạo stack workload với `InitialDesiredCount=0`. Lấy ARN của các resource
+`Connectionidentity`, `Connectionconversation`, `Connectionagent`,
+`Connectionticket`, `Connectionbooking` và `Connectionknowledge` từ stack
+database để điền các tham số `*DbSecretArn` tương ứng.
+Dùng các output
 `NamespaceArn` và `RabbitPasswordArn` cho stack dependency. Cập nhật stack
 IAM với `ExecutionRoleArn` và `KnowledgeRoleArn` để nhận `StagingRoleArn`.
 Bật workflow rollout sau khi tác vụ bootstrap và service dependency đã chạy.

@@ -4,6 +4,11 @@ import json
 
 from ecs_release import API_SERVICES, OUTBOX_IMAGES, WORKER_IMAGES, WORKLOADS
 
+DATABASE_SECRET_PARAMETERS = {
+    image: f"{image.removesuffix('-service').title()}DbSecretArn"
+    for image in API_SERVICES.values()
+}
+
 
 def ref(name):
     return {"Ref": name}
@@ -53,10 +58,9 @@ def app_configuration(name, image):
     }
     secrets = {"INTERNAL_SERVICE_TOKEN": ref("InternalToken")}
     if image.endswith("-service"):
-        service = image.removesuffix("-service")
         env["SERVICE_NAME"] = image
         secrets.update(
-            DATABASE_URL=sub(f"${{DatabaseSecretPrefix}}/{service}/database-url"),
+            DATABASE_URL=ref(DATABASE_SECRET_PARAMETERS[image]),
             RABBITMQ_URL=ref("RabbitConnection"),
         )
     if name in {"api-gateway", "agent-api", "agent-worker", "booking-api", "booking-worker"}:
@@ -268,7 +272,7 @@ def workload_template():
                             "Effect": "Allow",
                             "Action": "secretsmanager:GetSecretValue",
                             "Resource": [
-                                sub(f"{project_arn}:secretsmanager:{account_regions}:secret:${{DatabaseSecretPrefix}}/*/database-url-??????"),
+                                *(ref(name) for name in DATABASE_SECRET_PARAMETERS.values()),
                                 ref("InternalToken"),
                                 ref("RabbitConnection"),
                             ],
@@ -337,7 +341,10 @@ def workload_template():
             "PrivateSubnetIds": {"Type": "List<AWS::EC2::Subnet::Id>"},
             "WorkloadSecurityGroupId": {"Type": "AWS::EC2::SecurityGroup::Id"},
             "GatewayTargetGroupArn": {"Type": "String"},
-            "DatabaseSecretPrefix": {"Type": "String", "Default": "ai-study-roadmap-staging-db"},
+            **{
+                name: {"Type": "String", "AllowedPattern": "arn:[a-z-]+:secretsmanager:.*"}
+                for name in DATABASE_SECRET_PARAMETERS.values()
+            },
         },
         "Resources": resources,
         "Outputs": {
