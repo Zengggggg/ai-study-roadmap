@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private release image repositories shared by AI Study Roadmap environments.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [ci/github.md, ci/ecs_release.py]
+Parameters:
+  RepositoryPrefix:
+    Type: String
+    Default: ai-study-roadmap
+    AllowedPattern: '[a-z0-9]+([._-][a-z0-9]+)*'
+    MaxLength: 80
+Transform: AWS::LanguageExtensions
+Resources:
+  'Fn::ForEach::ImageRepositories':
+    - Image
+    - [identity-service, conversation-service, agent-service, ticket-service, booking-service,
+       knowledge-service, api-gateway, frontend, gateway]
+    - 'Image&{Image}':
+        Type: AWS::ECR::Repository
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Metadata:
+          com.aws.cloudformation.Context:
+            why: Store release images used by the promotion workflow.
+            must:
+              - Keep tags immutable so a commit SHA continues to identify the same image.
+        Properties:
+          EncryptionConfiguration:
+            EncryptionType: AES256
+          ImageTagMutability: IMMUTABLE
+          RepositoryName: !Join ['/', [!Ref RepositoryPrefix, !Ref Image]]
+Outputs:
+  EcrRegistry:
+    Value: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}'
+  EcrRepositoryPrefix:
+    Value: !Ref RepositoryPrefix

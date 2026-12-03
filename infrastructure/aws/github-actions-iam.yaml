@@ -1,0 +1,161 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: GitHub Actions OIDC roles for publishing images and rolling out staging.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [ci/github.md, ci/ecs_release.py]
+Parameters:
+  CreateGitHubOidcProvider:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  GitHubOidcRepository:
+    Type: String
+    Default: 'repo:Zengggggg@145956611/ai-study-roadmap@1481620157'
+    AllowedPattern: 'repo:[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+'
+  RepositoryPrefix:
+    Type: String
+    Default: ai-study-roadmap
+    AllowedPattern: '[a-z0-9]+([._-][a-z0-9]+)*'
+  StagingClusterName:
+    Type: String
+    Default: ai-study-roadmap-staging
+    AllowedPattern: '[a-zA-Z0-9_-]+'
+  StagingRoleArns:
+    Type: CommaDelimitedList
+    Description: Optional ECS execution and task role ARNs the rollout may pass.
+    Default: ''
+    AllowedPattern: '(^$|arn:[a-z-]+:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+)'
+Conditions:
+  NewOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, 'true']
+  EnableStagingRollout: !Not [!Equals [!Join ['', !Ref StagingRoleArns], '']]
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: NewOidcProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Provide account-level federation for GitHub when no provider already exists.
+        must:
+          - Reuse any existing GitHub provider with the STS audience.
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  BuildRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let the build environment publish and reread immutable release images.
+        must:
+          - Restrict federation to the exact repository and build environment.
+          - Restrict image permissions to the application repository prefix.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !If
+                - NewOidcProvider
+                - !Ref GitHubOidcProvider
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': !Sub '${GitHubOidcRepository}:environment:build'
+      Policies:
+        - PolicyName: PublishReleaseImages
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:ListImages
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${RepositoryPrefix}/*'
+  StagingRole:
+    Type: AWS::IAM::Role
+    Condition: EnableStagingRollout
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let the staging environment run migrations and roll out the verified release.
+        must:
+          - Restrict federation to the exact repository and staging environment.
+          - Only pass the roles explicitly assigned to staging ECS workloads.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !If
+                - NewOidcProvider
+                - !Ref GitHubOidcProvider
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': !Sub '${GitHubOidcRepository}:environment:staging'
+      Policies:
+        - PolicyName: RollOutStagingRelease
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecs:DescribeTaskDefinition
+                Resource: '*'
+              - Effect: Allow
+                Action:
+                  - ecs:ListTagsForResource
+                  - ecs:RegisterTaskDefinition
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${StagingClusterName}-*:*'
+              - Effect: Allow
+                Action: ecs:TagResource
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${StagingClusterName}-*:*'
+                Condition:
+                  StringEquals:
+                    'ecs:CreateAction': RegisterTaskDefinition
+              - Effect: Allow
+                Action: ecs:RunTask
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${StagingClusterName}-*-migration:*'
+                Condition:
+                  ArnEquals:
+                    'ecs:cluster': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${StagingClusterName}'
+              - Effect: Allow
+                Action: ecs:DescribeTasks
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task/${StagingClusterName}/*'
+              - Effect: Allow
+                Action: ecs:DescribeServices
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/${StagingClusterName}/*'
+              - Effect: Allow
+                Action: ecs:UpdateService
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/${StagingClusterName}/*'
+                Condition:
+                  ArnLike:
+                    'ecs:task-definition': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${StagingClusterName}-*:*'
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !Ref StagingRoleArns
+                Condition:
+                  StringEquals:
+                    'iam:PassedToService': ecs-tasks.amazonaws.com
+Outputs:
+  BuildRoleArn:
+    Value: !GetAtt BuildRole.Arn
+  StagingRoleArn:
+    Condition: EnableStagingRollout
+    Value: !GetAtt StagingRole.Arn

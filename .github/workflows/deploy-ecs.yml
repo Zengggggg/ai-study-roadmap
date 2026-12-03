@@ -3,6 +3,10 @@ name: Deploy ECS
 on:
   workflow_dispatch:
     inputs:
+      build_only:
+        description: Publish verified images without running staging rollout
+        type: boolean
+        default: false
       promote:
         description: Request production after staging passes
         type: boolean
@@ -17,7 +21,11 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected && vars.ECS_PIPELINE_ENABLED == 'true'
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && github.ref_protected
+      && ((inputs.build_only && !inputs.promote && vars.ECS_BUILD_ENABLED == 'true')
+      || (!inputs.build_only && vars.ECS_PIPELINE_ENABLED == 'true'))
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -55,6 +63,7 @@ jobs:
 
   deploy-staging:
     needs: publish
+    if: github.event.inputs.build_only != 'true'
     permissions:
       contents: read
       id-token: write

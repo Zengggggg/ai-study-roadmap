@@ -1,0 +1,173 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: ECS staging foundation in the VPC of the existing private PostgreSQL instance.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [ci/github.md, ci/README.md]
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  NatPublicSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Existing public subnet whose route table has a path to the internet gateway.
+  AvailabilityZoneA:
+    Type: AWS::EC2::AvailabilityZone::Name
+  AvailabilityZoneB:
+    Type: AWS::EC2::AvailabilityZone::Name
+  PrivateSubnetCidrA:
+    Type: String
+    AllowedPattern: '[0-9.]+/[0-9]{1,2}'
+  PrivateSubnetCidrB:
+    Type: String
+    AllowedPattern: '[0-9.]+/[0-9]{1,2}'
+Rules:
+  DistinctZones:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref AvailabilityZoneA, !Ref AvailabilityZoneB]]
+        AssertDescription: Choose two distinct Availability Zones.
+Resources:
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Provide private addresses for ECS and the internal load balancer.
+        must:
+          - Keep public IP assignment disabled.
+    Properties:
+      AvailabilityZone: !Ref AvailabilityZoneA
+      CidrBlock: !Ref PrivateSubnetCidrA
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VpcId
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-private-a'
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Provide a second Availability Zone for ECS and the internal load balancer.
+        must:
+          - Keep public IP assignment disabled.
+    Properties:
+      AvailabilityZone: !Ref AvailabilityZoneB
+      CidrBlock: !Ref PrivateSubnetCidrB
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VpcId
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-private-b'
+  PrivateRouteAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Keep staging egress routes separate from the existing VPC subnets.
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      SubnetId: !Ref PrivateSubnetA
+  PrivateRouteAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Give the second private subnet the same outbound access.
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      SubnetId: !Ref PrivateSubnetB
+  NatAddress:
+    Type: AWS::EC2::EIP
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Give the staging NAT gateway a public IPv4 address.
+    Properties:
+      Domain: vpc
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let private ECS workloads reach AWS endpoints and external providers.
+        must:
+          - Use one zonal NAT gateway for this staging stack.
+    Properties:
+      AllocationId: !GetAtt NatAddress.AllocationId
+      SubnetId: !Ref NatPublicSubnetId
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allow outbound access without publishing ECS workload IP addresses.
+    Properties:
+      VpcId: !Ref VpcId
+  PrivateDefaultRoute:
+    Type: AWS::EC2::Route
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Use the NAT gateway for private subnet internet traffic.
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+      RouteTableId: !Ref PrivateRouteTable
+  WorkloadSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Identify the application tasks allowed to access PostgreSQL and internal services.
+    Properties:
+      GroupDescription: Staging ECS application tasks
+      VpcId: !Ref VpcId
+  InternalApiIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allow staging ECS tasks to reach API containers through Service Connect.
+    Properties:
+      GroupId: !Ref WorkloadSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8000
+      ToPort: 8000
+      SourceSecurityGroupId: !Ref WorkloadSecurityGroup
+  InternalFrontendIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allow the staging gateway to reach the frontend container.
+    Properties:
+      GroupId: !Ref WorkloadSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      SourceSecurityGroupId: !Ref WorkloadSecurityGroup
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allow staging workloads to connect to the existing private RDS instance.
+        must:
+          - Attach this group to the chosen RDS instance while preserving its existing groups.
+    Properties:
+      GroupDescription: PostgreSQL from staging ECS tasks
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - Description: PostgreSQL from staging workloads
+          IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref WorkloadSecurityGroup
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Provide a Fargate cluster for staging services and one-off migrations.
+    Properties:
+      CapacityProviders: [FARGATE]
+      ClusterName: !Ref AWS::StackName
+Outputs:
+  VpcId:
+    Value: !Ref VpcId
+  PrivateSubnetIds:
+    Value: !Join [',', [!Ref PrivateSubnetA, !Ref PrivateSubnetB]]
+  WorkloadSecurityGroupId:
+    Value: !Ref WorkloadSecurityGroup
+  DatabaseSecurityGroupId:
+    Value: !Ref DatabaseSecurityGroup
+  EcsCluster:
+    Value: !Ref Cluster
