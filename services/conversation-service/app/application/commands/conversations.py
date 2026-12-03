@@ -51,9 +51,16 @@ class ConversationCommands:
         return message, run
 
     async def decide(self, tenant_id: UUID, actor_id: UUID, approval_id: UUID, decision: str):
+        own_runs = select(RunModel.id).where(
+            RunModel.user_id == actor_id, RunModel.tenant_id == tenant_id
+        )
         approval = await self.session.scalar(
             select(ApprovalModel)
-            .where(ApprovalModel.id == approval_id, ApprovalModel.tenant_id == tenant_id)
+            .where(
+                ApprovalModel.id == approval_id,
+                ApprovalModel.tenant_id == tenant_id,
+                ApprovalModel.run_id.in_(own_runs),
+            )
             .with_for_update()
         )
         if not approval:

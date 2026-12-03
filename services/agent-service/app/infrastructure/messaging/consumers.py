@@ -3,8 +3,7 @@ import json
 from aio_pika import IncomingMessage
 from assistant_contracts import MessageEnvelope
 
-from app.application.commands.runs import emit, execute, resume
-from app.infrastructure.db.models import ExecutionModel
+from app.application.commands.runs import complete_action, execute, resume
 from app.infrastructure.db.session import database
 from app.infrastructure.messaging.inbox import claim
 
@@ -25,19 +24,4 @@ async def handle(message: IncomingMessage, workflow) -> None:
                 "booking.created",
                 "booking.create.rejected",
             }:
-                execution = await session.get(
-                    ExecutionModel, __import__("uuid").UUID(envelope.correlation_id)
-                )
-                if execution:
-                    execution.status = "completed"
-                    emit(
-                        session,
-                        envelope,
-                        "agent.run.completed",
-                        {
-                            "run_id": envelope.correlation_id,
-                            "status": "completed",
-                            "reply": "Tác vụ đã hoàn tất.",
-                            "tool_result": envelope.payload,
-                        },
-                    )
+                await complete_action(session, envelope)
