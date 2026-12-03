@@ -2,6 +2,7 @@ from io import BytesIO
 from urllib.parse import urlparse
 
 from minio import Minio
+from minio.credentials import IamAwsProvider
 
 from app.core.config import get_settings
 
@@ -9,11 +10,15 @@ from app.core.config import get_settings
 def client() -> Minio:
     settings = get_settings()
     endpoint = urlparse(settings.object_storage_endpoint)
+    address = endpoint.netloc or endpoint.path
+    secure = endpoint.scheme == "https"
+    if settings.object_storage_use_task_role:
+        return Minio(address, secure=secure, credentials=IamAwsProvider())
     return Minio(
-        endpoint.netloc or endpoint.path,
+        address,
         access_key=settings.object_storage_access_key,
         secret_key=settings.object_storage_secret_key,
-        secure=endpoint.scheme == "https",
+        secure=secure,
     )
 
 

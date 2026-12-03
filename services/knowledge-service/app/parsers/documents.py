@@ -7,7 +7,7 @@ from pypdf import PdfReader
 @lru_cache(maxsize=1)
 def ocr_engine():
     try:
-        from rapidocr_onnxruntime import RapidOCR
+        from rapidocr import RapidOCR
 
         return RapidOCR()
     except ImportError:
@@ -19,18 +19,12 @@ def ocr_page(content: bytes, page_index: int) -> str:
     if engine is None:
         return ""
     try:
-        import numpy as np
         import pymupdf
 
-        document = pymupdf.open(stream=content, filetype="pdf")
-        page = document[page_index]
-        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False)
-        image = np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(
-            pixmap.height, pixmap.width, pixmap.n
-        )
-        result, _ = engine(image)
-        document.close()
-        return "\n".join(str(line[1]) for line in (result or []) if len(line) > 1)
+        with pymupdf.open(stream=content, filetype="pdf") as document:
+            page = document[page_index]
+            image = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False).tobytes("png")
+        return "\n".join(engine(image).txts or ())
     except (ImportError, ValueError, RuntimeError):
         return ""
 

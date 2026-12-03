@@ -12,7 +12,7 @@ ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get update \
-    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0t64 libxcb1
+    && apt-get install -y --no-install-recommends libgomp1
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder --chown=app:app /workspace/services/knowledge-service /app

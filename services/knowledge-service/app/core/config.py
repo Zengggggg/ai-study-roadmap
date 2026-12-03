@@ -9,6 +9,7 @@ class Settings(ServiceSettings):
     object_storage_endpoint: str = "http://object-storage:9000"
     object_storage_access_key: str = ""
     object_storage_secret_key: str = ""
+    object_storage_use_task_role: bool = False
     object_storage_bucket: str = "knowledge-documents"
     qdrant_collection: str = "fpt_policies"
     qdrant_api_key: str = ""
