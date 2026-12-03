@@ -1,0 +1,29 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Let the staging ECS execution role read the Google OAuth secret.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+Parameters:
+  ExecutionRoleName:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9+=,.@_-]{1,64}'
+  GoogleOAuthSecretArn:
+    Type: String
+    AllowedPattern: 'arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@!-]+'
+Resources:
+  ReadGoogleOAuthSecret:
+    Type: AWS::IAM::Policy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let ECS inject the configured Google OAuth values when the Identity task starts.
+        must:
+          - Restrict access to the Google OAuth secret for this environment.
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-read'
+      Roles: [!Ref ExecutionRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Ref GoogleOAuthSecretArn

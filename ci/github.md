@@ -61,9 +61,32 @@ Bật workflow rollout sau khi tác vụ bootstrap và service dependency đã c
 | `AWS_ROLE_ARN` | Environment variable riêng cho từng role build, staging và production |
 | `ECS_CLUSTER`, `ECS_SMOKE_BASE_URL` | Environment variables riêng của staging và production |
 | `ECS_START_ZERO_SERVICES` | Đặt `true` ở environment đang bootstrap lần đầu với desired count 0 |
+| `GOOGLE_OAUTH_SECRET_ARN` | Biến environment của staging khi dùng Google OAuth. Giá trị là ARN Secrets Manager của môi trường đó |
 | `ECS_BUILD_ENABLED` | Repository variable. Đặt `true` để cho phép chạy `build_only` khi ECR và IAM role build đã sẵn sàng |
 | `ECS_PIPELINE_ENABLED` | Repository variable. Bật `true` khi đã chuẩn bị ECR, ECS và dữ liệu staging |
 | `ECS_PRODUCTION_ENABLED` | Repository variable. Bật `true` sau khi hạ tầng production và required reviewers sẵn sàng |
+
+## Google OAuth trên staging
+
+Thêm URI dưới đây vào **Authorized redirect URIs** của OAuth client loại **Web
+application** trong Google Auth Platform.
+
+```text
+https://d3t6a2mszd12ji.cloudfront.net/api/v1/auth/google/callback
+```
+
+Tạo một JSON secret trong Secrets Manager cùng Region với ECS. Dùng ba khóa
+`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` và
+`GOOGLE_TOKEN_ENCRYPTION_KEY`. Khóa mã hóa token là khóa Fernet gồm 32 byte
+ngẫu nhiên được mã hóa bằng URL-safe Base64. Tạo khóa một lần cho staging,
+rồi lưu và giữ lại khóa đó khi cập nhật OAuth client.
+
+Triển khai mẫu [quyền đọc secret cho ECS](../infrastructure/aws/staging-google-oauth.yaml)
+với tên execution role của Identity và ARN của secret. Đặt `GOOGLE_OAUTH_SECRET_ARN`
+trong environment `staging` của GitHub Actions, rồi chạy **Deploy ECS** cho staging.
+Workflow gắn secret vào Identity và kiểm tra cờ `google_configured` trên
+`/api/v1/auth/me`. Kiểm tra luồng đăng nhập bằng một tài khoản có quyền dùng
+OAuth client trong Google Auth Platform.
 
 ## Phát hành
 
