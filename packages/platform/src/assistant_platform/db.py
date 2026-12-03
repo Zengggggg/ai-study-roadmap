@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 def async_database_url(url: str) -> URL:
     parsed = make_url(url)
     if parsed.drivername in {"postgresql", "postgresql+psycopg"}:
-        return parsed.set(drivername="postgresql+asyncpg")
+        parsed = parsed.set(drivername="postgresql+asyncpg")
+    if parsed.drivername == "postgresql+asyncpg" and "sslmode" in parsed.query:
+        ssl = parsed.query.get("ssl", parsed.query["sslmode"])
+        parsed = parsed.difference_update_query(["sslmode"]).update_query_dict(
+            {"ssl": ssl}
+        )
     return parsed
 
 
