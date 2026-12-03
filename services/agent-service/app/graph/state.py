@@ -7,6 +7,9 @@ class AgentState(TypedDict, total=False):
     actor_id: str
     request_id: str
     route: str
+    form: dict[str, Any]
     reply: str
     action: dict[str, Any] | None
     sources: list[dict[str, Any]]
+    questions: list[dict[str, Any]]
+    question_action: str

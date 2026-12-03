@@ -27,7 +27,12 @@ async def run(state: AgentState) -> AgentState:
         }
     chunks = result.get("chunks", [])
     if not chunks:
-        reply = "Mình chưa tìm thấy thông tin phù hợp trong kho tri thức."
+        reply = (
+            "Kho tri thức của bạn chưa có tài liệu đã lập chỉ mục. "
+            "Cần nạp tài liệu chính sách đã được phê duyệt để tra cứu."
+            if result.get("has_indexed_documents") is False
+            else "Mình chưa tìm thấy thông tin phù hợp trong kho tri thức."
+        )
     else:
         context = "\n\n".join(str(chunk.get("text", "")) for chunk in chunks[:4])
         reply = await answer(

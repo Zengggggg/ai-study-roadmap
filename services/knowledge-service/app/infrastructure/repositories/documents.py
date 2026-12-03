@@ -17,6 +17,14 @@ class DocumentRepository:
             )
         )
 
+    async def has_indexed_documents(self, tenant_id: UUID) -> bool:
+        ready = select(DocumentModel.id).where(
+            DocumentModel.tenant_id == tenant_id,
+            DocumentModel.status == "ready",
+            DocumentModel.content != "",
+        )
+        return bool(await self.session.scalar(select(ready.exists())))
+
     async def search(self, tenant_id: UUID, query: str):
         term = f"%{query}%"
         return list(

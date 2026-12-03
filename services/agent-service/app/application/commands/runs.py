@@ -8,6 +8,11 @@ from app.graph.checkpoints import thread_config
 from app.guardrails.input import validate
 from app.infrastructure.db.models import ExecutionModel, OutboxMessage
 
+ACTION_RESULTS = {
+    "ticket": ("ticket_id", "Đã tạo ticket", "Không thể tạo ticket. Vui lòng thử lại."),
+    "booking": ("booking_id", "Đã đặt phòng", "Không thể đặt phòng. Vui lòng chọn khung giờ khác."),
+}
+
 
 async def execute(session: AsyncSession, envelope: MessageEnvelope, workflow) -> None:
     run_id = UUID(envelope.payload["run_id"])
@@ -35,7 +40,13 @@ async def execute(session: AsyncSession, envelope: MessageEnvelope, workflow) ->
             session,
             envelope,
             "agent.approval.requested",
-            {**intent, "run_id": str(run_id), "status": execution.status},
+            {
+                **intent,
+                "run_id": str(run_id),
+                "status": execution.status,
+                "agent": state["route"],
+                "reply": state["reply"],
+            },
         )
     else:
         emit(
@@ -49,6 +60,8 @@ async def execute(session: AsyncSession, envelope: MessageEnvelope, workflow) ->
                 "agent": state.get("route", "faq"),
                 "references": state.get("sources", []),
                 "actions": [],
+                "questions": state.get("questions", []),
+                "question_action": state.get("question_action"),
             },
         )
     await session.merge(execution)
@@ -57,7 +70,13 @@ async def execute(session: AsyncSession, envelope: MessageEnvelope, workflow) ->
 async def resume(session: AsyncSession, envelope: MessageEnvelope) -> None:
     run_id = UUID(envelope.payload["run_id"])
     execution = await session.get(ExecutionModel, run_id, with_for_update=True)
-    if not execution or execution.status != "waiting_approval":
+    if (
+        not execution
+        or execution.status != "waiting_approval"
+        or execution.tenant_id != envelope.tenant_id
+        or execution.actor_id != envelope.actor_id
+        or execution.state["approval"]["approval_id"] != envelope.payload["approval_id"]
+    ):
         return
     if envelope.payload["decision"] != "approved":
         execution.status = "completed"
@@ -65,7 +84,12 @@ async def resume(session: AsyncSession, envelope: MessageEnvelope) -> None:
             session,
             envelope,
             "agent.run.completed",
-            {"run_id": str(run_id), "status": "completed", "reply": "Yêu cầu đã bị từ chối."},
+            {
+                "run_id": str(run_id),
+                "status": "completed",
+                "agent": execution.state["route"],
+                "reply": "Đã hủy yêu cầu.",
+            },
         )
         return
     action = dict(execution.state["action"])
@@ -94,6 +118,42 @@ async def resume(session: AsyncSession, envelope: MessageEnvelope) -> None:
         )
     )
     execution.status = "waiting_tool"
+
+
+async def complete_action(session: AsyncSession, envelope: MessageEnvelope) -> None:
+    agent, _, event = envelope.type.partition(".")
+    if envelope.producer != f"{agent}-service":
+        return
+    execution = await session.get(
+        ExecutionModel, UUID(envelope.correlation_id), with_for_update=True
+    )
+    if (
+        not execution
+        or execution.status != "waiting_tool"
+        or execution.tenant_id != envelope.tenant_id
+        or execution.actor_id != envelope.actor_id
+        or execution.state.get("route") != agent
+    ):
+        return
+
+    id_key, success, failure = ACTION_RESULTS[agent]
+    result_id = envelope.payload.get(id_key) if event == "created" else None
+    execution.status = "completed"
+    emit(
+        session,
+        envelope,
+        "agent.run.completed",
+        {
+            "run_id": envelope.correlation_id,
+            "status": "completed",
+            "agent": agent,
+            "reply": f"{success}. Mã: {result_id}." if result_id else failure,
+            "actions": [{"type": envelope.type, "id": result_id, "label": success}]
+            if result_id
+            else [],
+            "tool_result": envelope.payload,
+        },
+    )
 
 
 def emit(session: AsyncSession, source: MessageEnvelope, event_type: str, payload: dict) -> None:

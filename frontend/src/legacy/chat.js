@@ -47,6 +47,7 @@ const agentLabels = {
   faq: "FAQ · Chính sách",
   ticket: "Ticket Support",
   it: "IT Support",
+  it_advisor: "IT Support",
   booking: "Booking Assistant",
 };
 
@@ -408,7 +409,7 @@ function buildApprovalForm(approval) {
   const heading = document.createElement("div");
   heading.className = "question-form-heading";
   const title = document.createElement("strong");
-  title.textContent = "Xác nhận thao tác";
+  title.textContent = approval.title || "Xác nhận thao tác";
   const badge = document.createElement("span");
   badge.textContent = "Cần phê duyệt";
   heading.append(title, badge);
@@ -421,7 +422,9 @@ function buildApprovalForm(approval) {
     const term = document.createElement("dt");
     term.textContent = item.label || "Thông tin";
     const value = document.createElement("dd");
-    value.textContent = item.value || "—";
+    value.textContent = item.type === "datetime"
+      ? new Date(item.value).toLocaleString("vi-VN")
+      : item.value || "—";
     list.append(term, value);
   });
   form.append(list);
@@ -592,7 +595,7 @@ function buildQuestionForm(questions, action) {
     input.id = inputId;
     input.name = question.id;
     if (input.tagName === "INPUT") {
-      input.type = ["tel", "date", "time", "url", "hidden"].includes(question.type)
+      input.type = ["tel", "date", "time", "url", "hidden", "number"].includes(question.type)
         ? question.type
         : "text";
     }
@@ -600,6 +603,9 @@ function buildQuestionForm(questions, action) {
     input.required = Boolean(question.required);
     if (question.pattern) input.pattern = question.pattern;
     if (question.step) input.step = String(question.step);
+    if (question.min != null) input.min = String(question.min);
+    if (question.max != null) input.max = String(question.max);
+    if (question.max_length) input.maxLength = question.max_length;
     if (question.type === "date") input.min = toLocalDateValue(new Date());
     if (question.id === "phone") input.maxLength = 32;
 
@@ -720,7 +726,7 @@ function buildQuestionForm(questions, action) {
   const submit = document.createElement("button");
   submit.className = "question-submit";
   submit.type = "submit";
-  submit.textContent = isBooking ? "Xác nhận đặt lịch" : "Gửi và tạo ticket";
+  submit.textContent = "Gửi thông tin";
   form.append(submit);
 
   form.addEventListener("submit", async (event) => {
@@ -844,7 +850,7 @@ function updateInspector(references, actions) {
     check.textContent = "✓";
     const detail = document.createElement("div");
     const title = document.createElement("strong");
-    title.textContent = friendlyAction(action.type || "action");
+    title.textContent = action.label || friendlyAction(action.type || "action");
     const id = document.createElement("small");
     id.textContent = action.id || action.reference || "Đã hoàn tất";
     detail.append(title, id);
@@ -901,7 +907,7 @@ function isSafeUrl(value) {
 
 function updateAgentNavigation(agent) {
   document.querySelectorAll(".agent-item").forEach((item) => item.classList.remove("is-active"));
-  const index = { primary: 0, faq: 1, ticket: 2, it: 3, booking: 4 }[agent] ?? 0;
+  const index = { primary: 0, faq: 1, ticket: 2, it: 3, it_advisor: 3, booking: 4 }[agent] ?? 0;
   document.querySelectorAll(".agent-item")[index]?.classList.add("is-active");
 }
 

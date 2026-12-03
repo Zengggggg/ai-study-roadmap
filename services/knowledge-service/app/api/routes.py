@@ -62,4 +62,9 @@ async def internal_search(
     session: AsyncSession = Depends(get_session),
     cache: RedisJsonCache = Depends(get_search_cache),
 ):
-    return {"chunks": await search(session, context.tenant_id, body.query, cache)}
+    chunks = await search(session, context.tenant_id, body.query, cache)
+    return {
+        "chunks": chunks,
+        "has_indexed_documents": bool(chunks)
+        or await DocumentRepository(session).has_indexed_documents(context.tenant_id),
+    }
