@@ -49,7 +49,7 @@ def app_configuration(name, image):
         return {}, {}
 
     env = {
-        "APP_ENV": "staging",
+        "APP_ENV": ref("AppEnvironment"),
         "DEPLOYMENT_MODE": "distributed",
         "REDIS_URL": "redis://redis:6379/0",
         "JWT_ISSUER": "http://identity-service:8000",
@@ -74,7 +74,8 @@ def app_configuration(name, image):
         env["ORCHESTRATOR_SERVICE_URL"] = "http://conversation-service:8000"
     if name in {"knowledge-api", "knowledge-worker"}:
         env.update(
-            QDRANT_URL="http://qdrant:6333",
+            QDRANT_URL={"Fn::If": ["UseQdrantCloud", ref("QdrantCloudUrl"), "http://qdrant:6333"]},
+            QDRANT_COLLECTION=ref("QdrantCollection"),
             OBJECT_STORAGE_ENDPOINT=sub("https://s3.${AWS::Region}.${AWS::URLSuffix}"),
             OBJECT_STORAGE_BUCKET=ref("KnowledgeBucket"),
             OBJECT_STORAGE_USE_TASK_ROLE="true",
@@ -116,6 +117,14 @@ def app_resources(name, image):
         container["Secrets"] = [
             {"Name": key, "ValueFrom": value} for key, value in secrets.items()
         ]
+    if name in {"knowledge-api", "knowledge-worker"}:
+        container["Secrets"].append({
+            "Fn::If": [
+                "UseQdrantCloud",
+                {"Name": "QDRANT_API_KEY", "ValueFrom": sub("${QdrantSecretArn}:QDRANT_API_KEY::")},
+                ref("AWS::NoValue"),
+            ],
+        })
     if name in WORKER_IMAGES:
         container["Command"] = ["python", "-m", "app.worker"]
     elif name in OUTBOX_IMAGES:
@@ -141,9 +150,9 @@ def app_resources(name, image):
         cpu, memory = "512", "2048"
     elif image == "agent-service":
         cpu, memory = "512", "1024"
-    task = resource(
-        "AWS::ECS::TaskDefinition",
-        {
+    task = {
+        "Type": "AWS::ECS::TaskDefinition",
+        "Properties": {
             "Family": sub(f"${{ClusterName}}-{name}"),
             "Cpu": cpu,
             "Memory": memory,
@@ -153,8 +162,7 @@ def app_resources(name, image):
             "ExecutionRoleArn": attribute("ExecutionRole", "Arn"),
             "ContainerDefinitions": [container],
         },
-        f"Run {name} using the selected release image.",
-    )
+    }
     if name in {"knowledge-api", "knowledge-worker"}:
         task["Properties"]["TaskRoleArn"] = attribute("KnowledgeRole", "Arn")
 
@@ -190,7 +198,7 @@ def app_resources(name, image):
     return {
         f"{logical_name}Task": task,
         f"{logical_name}Service": resource(
-            "AWS::ECS::Service", service, f"Deploy {name} in staging."
+            "AWS::ECS::Service", service, f"Deploy {name} in the selected environment."
         ),
     }
 
@@ -275,13 +283,19 @@ def workload_template():
                                 *(ref(name) for name in DATABASE_SECRET_PARAMETERS.values()),
                                 ref("InternalToken"),
                                 ref("RabbitConnection"),
+                                {"Fn::If": [
+                                    "UseQdrantCloud", ref("QdrantSecretArn"), ref("AWS::NoValue")
+                                ]},
+                                {"Fn::If": [
+                                    "AllowGoogleOAuth", ref("GoogleOAuthSecretArn"), ref("AWS::NoValue")
+                                ]},
                             ],
                         },
                     ],
                 },
             }],
         },
-        "Let ECS retrieve immutable images and inject only application credentials into staging containers.",
+        "Let ECS retrieve immutable images and inject only this environment's credentials.",
     )
     resources["KnowledgeRole"] = resource(
         "AWS::IAM::Role",
@@ -330,10 +344,29 @@ def workload_template():
 
     return {
         "AWSTemplateFormatVersion": "2010-09-09",
-        "Description": "Staging ECS workloads for the release pipeline.",
-        "Metadata": {"AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@3"}},
+        "Description": "Environment-specific ECS workloads for the release pipeline.",
+        "Metadata": {
+            "AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@3"},
+            "com.aws.cloudformation.Context": {
+                "arch": "Task definitions select the release images and share environment configuration.",
+                "must": ["Keep application tasks in private subnets and inject credentials at runtime."],
+            },
+        },
         "Parameters": {
             "ClusterName": {"Type": "String", "Default": "ai-study-roadmap-staging"},
+            "AppEnvironment": {
+                "Type": "String", "Default": "staging", "AllowedValues": ["staging", "production"],
+            },
+            "QdrantCloudUrl": {
+                "Type": "String",
+                "Default": "",
+                "AllowedPattern": r"(^$|https://[a-z0-9.-]+\.cloud\.qdrant\.io(:443|:6333)?)",
+            },
+            "QdrantCollection": {
+                "Type": "String", "Default": "fpt_policies", "AllowedPattern": "[a-zA-Z0-9_-]+",
+            },
+            "QdrantSecretArn": {"Type": "String", "Default": ""},
+            "GoogleOAuthSecretArn": {"Type": "String", "Default": ""},
             "InitialImageTag": {"Type": "String", "AllowedPattern": "[a-f0-9]{40}"},
             "InitialDesiredCount": {"Type": "Number", "Default": 0, "AllowedValues": [0, 1]},
             "EcrRegistry": {"Type": "String"},
@@ -346,12 +379,26 @@ def workload_template():
                 for name in DATABASE_SECRET_PARAMETERS.values()
             },
         },
+        "Rules": {
+            "CloudQdrantRequiresKey": {
+                "RuleCondition": {"Fn::Not": [{"Fn::Equals": [ref("QdrantCloudUrl"), ""]}]},
+                "Assertions": [{
+                    "Assert": {"Fn::Not": [{"Fn::Equals": [ref("QdrantSecretArn"), ""]}]},
+                    "AssertDescription": "Provide the Qdrant Cloud secret reference with its HTTPS URL.",
+                }],
+            },
+        },
+        "Conditions": {
+            "UseQdrantCloud": {"Fn::Not": [{"Fn::Equals": [ref("QdrantCloudUrl"), ""]}]},
+            "AllowGoogleOAuth": {"Fn::Not": [{"Fn::Equals": [ref("GoogleOAuthSecretArn"), ""]}]},
+        },
         "Resources": resources,
         "Outputs": {
             "NamespaceArn": {"Value": attribute("Namespace", "Arn")},
             "ExecutionRoleArn": {"Value": attribute("ExecutionRole", "Arn")},
             "RabbitPasswordArn": {"Value": ref("RabbitPassword")},
             "KnowledgeRoleArn": {"Value": attribute("KnowledgeRole", "Arn")},
+            "KnowledgeBucketName": {"Value": ref("KnowledgeBucket")},
         },
     }
 

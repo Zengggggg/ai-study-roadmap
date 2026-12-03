@@ -102,3 +102,35 @@ Hai môi trường dùng chung registry và release manifest chứa digest. Nế
 rollback, tải artifact `previous-task-definitions-staging` hoặc
 `previous-task-definitions-production` từ đúng workflow run. Làm theo hướng
 dẫn [rollback ECS](README.md#rollback).
+
+## Production trên AWS Singapore
+
+1. Tạo VPC bằng [production-network.yaml](../infrastructure/aws/production-network.yaml).
+   Dùng hai subnet private từ [staging-foundation.yaml](../infrastructure/aws/staging-foundation.yaml)
+   với tên stack `ai-study-roadmap-production`. Tạo ALB private và URL HTTPS bằng
+   [staging-edge.yaml](../infrastructure/aws/staging-edge.yaml) trong VPC này.
+2. Tạo RDS bằng [production-postgres.yaml](../infrastructure/aws/production-postgres.yaml).
+   Dùng output endpoint và ARN secret quản trị để triển khai
+   [staging-databases.yaml](../infrastructure/aws/staging-databases.yaml)
+   với `DatabaseNamePrefix=roadmap_production`. Chạy task bootstrap một lần
+   trong các subnet private production với security group của ứng dụng.
+3. Tạo secret riêng bằng [production-providers.yaml](../infrastructure/aws/production-providers.yaml).
+   Trên Qdrant Cloud, chuẩn bị collection `fpt_policies_prod` có cùng kích thước
+   embedding như Knowledge Service và chỉ mục `keyword` trên `tenant_id`.
+   Lưu Database API key cho collection vào secret production.
+4. Render workload bằng `python ci/staging_workloads.py`. Dùng
+   `AppEnvironment=production`, `InitialDesiredCount=0`,
+   `QdrantCollection=fpt_policies_prod`, URL Qdrant Cloud và ARN hai secret provider
+   trong tham số workload. Dùng các ARN database production theo từng service.
+   Render dependency với `dependencies_template("production", include_qdrant=False)`
+   để khởi chạy RabbitMQ và Redis trên subnet private của production.
+5. Tạo [role OIDC production](../infrastructure/aws/production-github-role.yaml)
+   với ARN ECS execution role và Knowledge task role từ stack workload. Trong
+   GitHub environment `production`, đặt `AWS_ROLE_ARN`, `ECS_CLUSTER`,
+   `ECS_SMOKE_BASE_URL` và `ECS_START_ZERO_SERVICES=true` cho lần chạy đầu.
+   Nếu bật Google OAuth, đăng ký callback theo URL production rồi đặt
+   `GOOGLE_OAUTH_SECRET_ARN` sau khi lưu các giá trị OAuth.
+6. Sau khi bootstrap RDS và dependency đã chạy, đặt `ECS_PRODUCTION_ENABLED=true`
+   ở repository và chạy **Deploy ECS** trên `main` với `promote=true`.
+   Duyệt job production sau khi staging thành công. Kiểm thử bằng tài khoản production
+   riêng và nạp tài liệu đã được duyệt vào tenant production cần sử dụng.
