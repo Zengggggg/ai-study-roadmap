@@ -1,0 +1,178 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Application database credentials and a one-off ECS bootstrap task for staging PostgreSQL.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [ci/github.md, services/README.md]
+Parameters:
+  DatabaseEndpoint:
+    Type: String
+    AllowedPattern: '[a-z0-9.-]+'
+  DatabaseAdminSecretArn:
+    Type: String
+    AllowedPattern: 'arn:[a-z-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@!-]+'
+Transform: AWS::LanguageExtensions
+Resources:
+  'Fn::ForEach::ApplicationSecrets':
+    - Service
+    - [identity, conversation, agent, ticket, booking, knowledge]
+    - 'Password${Service}':
+        Type: AWS::SecretsManager::Secret
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Metadata:
+          com.aws.cloudformation.Context:
+            why: Preserve the password associated with one staging database owner.
+            must:
+              - Keep each application database on its own PostgreSQL role.
+        Properties:
+          Name: !Sub '${AWS::StackName}/${Service}/password'
+          GenerateSecretString:
+            SecretStringTemplate: '{}'
+            GenerateStringKey: password
+            PasswordLength: 40
+            ExcludePunctuation: true
+      'Connection${Service}':
+        Type: AWS::SecretsManager::Secret
+        DeletionPolicy: Retain
+        UpdateReplacePolicy: Retain
+        Metadata:
+          com.aws.cloudformation.Context:
+            why: Supply a SQLAlchemy URL to the ECS workload using runtime secret injection.
+            must:
+              - Keep the URL in Secrets Manager and require TLS to PostgreSQL.
+        Properties:
+          Name: !Sub '${AWS::StackName}/${Service}/database-url'
+          SecretString:
+            Fn::Sub:
+              - 'postgresql+psycopg://roadmap_staging_${Service}:{{resolve:secretsmanager:${OwnerPassword}:SecretString:password}}@${DatabaseEndpoint}:5432/roadmap_staging_${Service}?sslmode=require'
+              - OwnerPassword:
+                  Ref:
+                    Fn::Sub: 'Password${Service}'
+  BootstrapLogGroup:
+    Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Keep diagnostics for the one-off database bootstrap task.
+    Properties:
+      LogGroupName: !Sub '/ecs/${AWS::StackName}/bootstrap'
+      RetentionInDays: 14
+  BootstrapExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let ECS inject credentials into the bootstrap task alone.
+        must:
+          - Keep the RDS admin secret out of application task execution roles.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Condition:
+              StringEquals:
+                'aws:SourceAccount': !Ref AWS::AccountId
+              ArnLike:
+                'aws:SourceArn': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*'
+      Policies:
+        - PolicyName: BootstrapOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt BootstrapLogGroup.Arn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref DatabaseAdminSecretArn
+                  - !Ref Passwordidentity
+                  - !Ref Passwordconversation
+                  - !Ref Passwordagent
+                  - !Ref Passwordticket
+                  - !Ref Passwordbooking
+                  - !Ref Passwordknowledge
+  BootstrapTask:
+    Type: AWS::ECS::TaskDefinition
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Create dedicated staging databases and verify each owner's login over TLS.
+        must:
+          - Touch only the application databases and roles with the roadmap_staging prefix.
+          - Do not log SQL passwords or grant admin access to any application role.
+    Properties:
+      Family: !Sub '${AWS::StackName}-bootstrap'
+      Cpu: '256'
+      Memory: '512'
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      RuntimePlatform:
+        CpuArchitecture: X86_64
+        OperatingSystemFamily: LINUX
+      ExecutionRoleArn: !GetAtt BootstrapExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: postgres-bootstrap
+          Image: public.ecr.aws/docker/library/postgres:18-alpine
+          Essential: true
+          EntryPoint: [/bin/sh, -eu, -c]
+          Command:
+            - |
+              wget -q -O "$PGSSLROOTCERT" "$RDS_CA_BUNDLE_URL"
+              for service in identity conversation agent ticket booking knowledge; do
+                login="roadmap_staging_$service"
+                password_key="$(printf '%s' "$service" | tr '[:lower:]' '[:upper:]')_DB_PASSWORD"
+                password="$(printenv "$password_key")"
+                psql -X -w -v ON_ERROR_STOP=1 -d postgres -v "login=$login" <<'SQL'
+              SELECT format('CREATE ROLE %I LOGIN', :'login')
+              WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'login') \gexec
+              GRANT :"login" TO CURRENT_USER WITH SET TRUE;
+              SELECT format('CREATE DATABASE %I OWNER %I', :'login', :'login')
+              WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'login') \gexec
+              REVOKE CONNECT ON DATABASE :"login" FROM PUBLIC;
+              SQL
+                printf '%s\n%s\n' "$password" "$password" |
+                  psql -X -w -v ON_ERROR_STOP=1 -d postgres -c "\\password $login"
+                PGUSER="$login" PGPASSWORD="$password" \
+                  psql -X -w -v ON_ERROR_STOP=1 -d "$login" -Atc 'SELECT current_database()'
+              done
+          Environment:
+            - Name: PGHOST
+              Value: !Ref DatabaseEndpoint
+            - Name: PGPORT
+              Value: '5432'
+            - Name: PGSSLMODE
+              Value: verify-full
+            - Name: PGSSLROOTCERT
+              Value: /tmp/rds-ca.pem
+            - Name: RDS_CA_BUNDLE_URL
+              Value: !Sub 'https://truststore.pki.rds.amazonaws.com/${AWS::Region}/${AWS::Region}-bundle.pem'
+          Secrets:
+            - Name: PGUSER
+              ValueFrom: !Sub '${DatabaseAdminSecretArn}:username::'
+            - Name: PGPASSWORD
+              ValueFrom: !Sub '${DatabaseAdminSecretArn}:password::'
+            - Name: IDENTITY_DB_PASSWORD
+              ValueFrom: !Sub '${Passwordidentity}:password::'
+            - Name: CONVERSATION_DB_PASSWORD
+              ValueFrom: !Sub '${Passwordconversation}:password::'
+            - Name: AGENT_DB_PASSWORD
+              ValueFrom: !Sub '${Passwordagent}:password::'
+            - Name: TICKET_DB_PASSWORD
+              ValueFrom: !Sub '${Passwordticket}:password::'
+            - Name: BOOKING_DB_PASSWORD
+              ValueFrom: !Sub '${Passwordbooking}:password::'
+            - Name: KNOWLEDGE_DB_PASSWORD
+              ValueFrom: !Sub '${Passwordknowledge}:password::'
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref BootstrapLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: bootstrap
+Outputs:
+  BootstrapTaskDefinitionArn:
+    Value: !Ref BootstrapTask
