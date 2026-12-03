@@ -1,7 +1,30 @@
 import json
+from pathlib import Path
 
 import ecs_release as release
 import pytest
+
+
+def test_aws_passes_payload_as_a_json_file(monkeypatch):
+    payload = {"family": "staging-booking-api", "containerDefinitions": [{"name": "app"}]}
+    seen_files = []
+
+    def fake_shell(argv, *, capture):
+        assert capture
+        assert argv[:3] == ["aws", "ecs", "register-task-definition"]
+        assert argv[-2] == "--cli-input-json"
+        assert argv[-1].startswith("file://")
+        payload_file = Path(argv[-1].removeprefix("file://"))
+        assert json.loads(payload_file.read_text(encoding="utf-8")) == payload
+        seen_files.append(payload_file)
+        return '{"taskDefinition":{"family":"staging-booking-api"}}'
+
+    monkeypatch.setattr(release, "sh", fake_shell)
+    assert release.aws("ecs", "register-task-definition", payload=payload) == {
+        "taskDefinition": {"family": "staging-booking-api"}
+    }
+    assert len(seen_files) == 1
+    assert not seen_files[0].exists()
 
 
 def test_failed_migration_blocks_all_service_updates(monkeypatch, tmp_path):
