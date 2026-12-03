@@ -97,13 +97,16 @@ def sh(argv, *, capture=False, stdin=None, env=None):
 
 def aws(*args, payload=None):
     command = ["aws", *args, "--output", "json", "--no-cli-pager"]
-    if payload is not None:
-        command += ["--cli-input-json", "file:///dev/stdin"]
-    output = sh(
-        command,
-        capture=True,
-        stdin=json.dumps(payload) if payload is not None else None,
-    )
+    if payload is None:
+        output = sh(command, capture=True)
+    else:
+        with tempfile.TemporaryDirectory(prefix="ecs-release-input-") as directory:
+            payload_file = Path(directory) / "input.json"
+            write_json(payload_file, payload)
+            output = sh(
+                [*command, "--cli-input-json", f"file://{payload_file.as_posix()}"],
+                capture=True,
+            )
     return json.loads(output) if output.strip() else {}
 
 
