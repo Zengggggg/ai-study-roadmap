@@ -332,20 +332,34 @@ def verify_rollout(cluster, revisions):
     aws(
         "ecs", "wait", "services-stable", "--cluster", cluster, "--services", *revisions
     )
-    for name, service in describe_services(cluster, revisions).items():
-        requested = revisions[name]
-        primary = next(
-            (d for d in service["deployments"] if d["status"] == "PRIMARY"), {}
-        )
-        if (
-            service["taskDefinition"] != requested
-            or primary.get("taskDefinition") != requested
-            or primary.get("rolloutState", "COMPLETED") != "COMPLETED"
-            or service["runningCount"] != service["desiredCount"]
-        ):
-            raise RuntimeError(
-                f"{name} did not stabilize on {requested}. Check ECS deployment events."
-            )
+    # The AWS waiter can succeed before ECS reports the rollout state as COMPLETED.
+    deadline = time.monotonic() + 120
+    while True:
+        pending = []
+        for name, service in describe_services(cluster, revisions).items():
+            requested = revisions[name]
+            deployments = service["deployments"]
+            primary = next((d for d in deployments if d["status"] == "PRIMARY"), {})
+            state = primary.get("rolloutState", "COMPLETED")
+            if (
+                service["taskDefinition"] != requested
+                or primary.get("taskDefinition") != requested
+                or state == "FAILED"
+            ):
+                raise RuntimeError(
+                    f"{name} did not stabilize on {requested}. Check ECS deployment events."
+                )
+            if (
+                state != "COMPLETED"
+                or len(deployments) != 1
+                or service["runningCount"] != service["desiredCount"]
+            ):
+                pending.append(f"{name} ({state})")
+        if not pending:
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"ECS rollout did not finish: {', '.join(pending)}.")
+        time.sleep(10)
 
 
 def check_routes(base_url):

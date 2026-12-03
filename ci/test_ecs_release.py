@@ -108,6 +108,31 @@ def test_stable_waiter_does_not_treat_ecs_rollback_as_success(monkeypatch):
     ]
 
 
+def test_rollout_waits_for_completed_state_after_stable_waiter(monkeypatch):
+    monkeypatch.setattr(release, "aws", lambda *_: None)
+    states = iter(("IN_PROGRESS", "COMPLETED"))
+    delays = []
+
+    def describe(_cluster, _names):
+        return {
+            "booking-api": {
+                "taskDefinition": "booking-api:3",
+                "desiredCount": 1,
+                "runningCount": 1,
+                "deployments": [{
+                    "status": "PRIMARY",
+                    "taskDefinition": "booking-api:3",
+                    "rolloutState": next(states),
+                }],
+            }
+        }
+
+    monkeypatch.setattr(release, "describe_services", describe)
+    monkeypatch.setattr(release.time, "sleep", delays.append)
+    release.verify_rollout("staging", {"booking-api": "booking-api:3"})
+    assert len(delays) == 1
+
+
 def test_failed_image_scan_never_pushes_image_or_emits_release(monkeypatch, tmp_path):
     monkeypatch.setattr(release, "MANIFEST", tmp_path / "release.json")
     monkeypatch.setattr(
