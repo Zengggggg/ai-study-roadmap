@@ -6,11 +6,23 @@ chạy theo yêu cầu trên nhánh mặc định được bảo vệ. Workflow 
 phát hành](ecs_release.py), các ECS service và quy trình migration trong
 [hướng dẫn hạ tầng](README.md#1-dựng-staging-trên-aws).
 
-Mẫu [CloudFormation staging](../infrastructure/aws/staging-foundation.yaml)
-khai báo VPC, RDS PostgreSQL 17 private, ECR và ECS cluster. Các database của
-ứng dụng, ECS service, broker, cache, object storage và HTTPS endpoint được
-chuẩn bị theo bảng hạ tầng trước khi bật workflow. Dùng các output
-`EcrRegistry`, `EcrRepositoryPrefix` và `EcsCluster` để điền biến GitHub.
+Tạo các stack theo cấu hình của môi trường.
+
+- [ECR](../infrastructure/aws/container-registry.yaml) tạo repository private cho
+  từng image. Dùng output `EcrRegistry` và `EcrRepositoryPrefix` để điền biến GitHub.
+- [IAM](../infrastructure/aws/github-actions-iam.yaml) tạo role build và tùy chọn
+  role staging khi truyền danh sách ARN của ECS execution role và task role.
+- [Mạng và ECS](../infrastructure/aws/staging-foundation.yaml) tạo subnet private
+  và cluster trong VPC của RDS có sẵn. Gắn thêm security group từ output
+  `DatabaseSecurityGroupId` vào RDS, đồng thời giữ các group đang được sử dụng.
+  Đặt tiền tố họ task definition theo tên cluster, ví dụ
+  `ai-study-roadmap-staging-booking-api`.
+- [HTTPS staging](../infrastructure/aws/staging-edge.yaml) tạo CloudFront và
+  ALB nội bộ. Dùng `StagingBaseUrl` cho `ECS_SMOKE_BASE_URL` và gắn target group
+  từ `GatewayTargetGroupArn` vào ECS service `gateway`.
+
+Chuẩn bị các database ứng dụng, broker, cache, object storage và ECS service
+theo bảng hạ tầng trước khi bật workflow rollout.
 
 ## Kết nối GitHub Actions với AWS
 
@@ -36,13 +48,16 @@ chuẩn bị theo bảng hạ tầng trước khi bật workflow. Dùng các out
 | `AWS_ROLE_ARN` | Environment variable riêng cho từng role build, staging và production |
 | `ECS_CLUSTER`, `ECS_SMOKE_BASE_URL` | Environment variables riêng của staging và production |
 | `ECS_START_ZERO_SERVICES` | Đặt `true` ở environment đang bootstrap lần đầu với desired count 0 |
+| `ECS_BUILD_ENABLED` | Repository variable. Đặt `true` để cho phép chạy `build_only` khi ECR và IAM role build đã sẵn sàng |
 | `ECS_PIPELINE_ENABLED` | Repository variable. Bật `true` khi đã chuẩn bị ECR, ECS và dữ liệu staging |
 | `ECS_PRODUCTION_ENABLED` | Repository variable. Bật `true` sau khi hạ tầng production và required reviewers sẵn sàng |
 
 ## Phát hành
 
 Trong **Actions → Deploy ECS → Run workflow**, chọn nhánh mặc định. Lần đầu để
-`promote` tắt để chạy staging. Workflow chạy CI, build và quét image, rồi triển
+`promote` tắt để chạy staging. Chọn `build_only` để chạy CI, build, quét và đẩy
+image lên ECR trong khi chuẩn bị hạ tầng staging. Khi sẵn sàng rollout, bỏ chọn
+`build_only`. Workflow chạy CI, build và quét image, rồi triển
 khai staging bằng digest đã xác nhận. Kiểm tra Booking, SSE và các luồng có
 worker trên staging. Khi phát hành production, chọn `promote`. Job production
 chờ staging thành công và tuân theo quy tắc duyệt của environment.
