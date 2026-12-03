@@ -10,7 +10,7 @@ RABBITMQ = ROOT / "infrastructure" / "rabbitmq"
 
 DATA_HOST_BOOTSTRAP = """#!/bin/bash
 set -eu
-volume_serial=$(printf '%s' '${DataVolume}' | tr -d '-')
+volume_serial=$(printf '%s' '${VolumeId}' | tr -d '-')
 for attempt in $(seq 1 90); do
   device=$(lsblk -ndo PATH,SERIAL | awk -v serial="$volume_serial" '$2 == serial { print $1 }')
   [ -n "$device" ] && break
@@ -71,12 +71,14 @@ def container(name, image, port, memory, **options):
 
 def dependencies_template():
     subnet = ref("DataSubnetId")
+    data_volume = {"Fn::If": ["CreateDataVolume", ref("DataVolume"), ref("ExistingDataVolumeId")]}
     resources = {
         "DataVolume": resource(
             "AWS::EC2::Volume",
             {"AvailabilityZone": ref("DataAvailabilityZone"), "Encrypted": True, "Size": 30, "VolumeType": "gp3"},
             "Keep RabbitMQ and Qdrant data on encrypted block storage.",
-            DeletionPolicy="Retain",
+            Condition="CreateDataVolume",
+            DeletionPolicy="RetainExceptOnCreate",
             UpdateReplacePolicy="Retain",
         ),
         "HostSecurityGroup": resource(
@@ -134,10 +136,10 @@ def dependencies_template():
             "CreditSpecification": {"CpuCredits": "standard"},
             "MetadataOptions": {"HttpTokens": "required", "HttpPutResponseHopLimit": 1},
             "IamInstanceProfile": {"Arn": attribute("InstanceProfile", "Arn")},
-            "UserData": {"Fn::Base64": sub(DATA_HOST_BOOTSTRAP)},
+            "UserData": {"Fn::Base64": {"Fn::Sub": [DATA_HOST_BOOTSTRAP, {"VolumeId": data_volume}]}},
             "BlockDeviceMappings": [{
                 "DeviceName": "/dev/xvda",
-                "Ebs": {"DeleteOnTermination": True, "Encrypted": True, "VolumeSize": 16, "VolumeType": "gp3"},
+                "Ebs": {"DeleteOnTermination": True, "Encrypted": True, "VolumeType": "gp3"},
             }],
             "NetworkInterfaces": [{
                 "DeviceIndex": 0,
@@ -158,7 +160,7 @@ def dependencies_template():
     )
     resources["DataVolumeAttachment"] = resource(
         "AWS::EC2::VolumeAttachment",
-        {"Device": "/dev/sdf", "InstanceId": ref("DataHost"), "VolumeId": ref("DataVolume")},
+        {"Device": "/dev/sdf", "InstanceId": ref("DataHost"), "VolumeId": data_volume},
         "Mount the retained data volume on the ECS data host.",
     )
     resources["ExecutionRole"] = resource(
@@ -279,12 +281,14 @@ def dependencies_template():
             "DataAvailabilityZone": {"Type": "AWS::EC2::AvailabilityZone::Name"},
             "WorkloadSecurityGroupId": {"Type": "AWS::EC2::SecurityGroup::Id"},
             "RabbitPasswordArn": {"Type": "String"},
+            "ExistingDataVolumeId": {"Type": "String", "Default": "", "AllowedPattern": "vol-[a-f0-9]+|^$"},
             "InstanceType": {"Type": "String", "Default": "t3.medium"},
             "EcsOptimizedAmi": {
                 "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
                 "Default": "/aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id",
             },
         },
+        "Conditions": {"CreateDataVolume": {"Fn::Equals": [ref("ExistingDataVolumeId"), ""]}},
         "Resources": resources,
     }
 
