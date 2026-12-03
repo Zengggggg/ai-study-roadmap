@@ -6,6 +6,12 @@ chạy theo yêu cầu trên nhánh mặc định được bảo vệ. Workflow 
 phát hành](ecs_release.py), các ECS service và quy trình migration trong
 [hướng dẫn hạ tầng](README.md#1-dựng-staging-trên-aws).
 
+Mẫu [CloudFormation staging](../infrastructure/aws/staging-foundation.yaml)
+khai báo VPC, RDS PostgreSQL 17 private, ECR và ECS cluster. Các database của
+ứng dụng, ECS service, broker, cache, object storage và HTTPS endpoint được
+chuẩn bị theo bảng hạ tầng trước khi bật workflow. Dùng các output
+`EcrRegistry`, `EcrRepositoryPrefix` và `EcsCluster` để điền biến GitHub.
+
 ## Kết nối GitHub Actions với AWS
 
 1. Bảo vệ nhánh mặc định của repo. Trong **Settings → Environments**, tạo
@@ -14,8 +20,10 @@ phát hành](ecs_release.py), các ECS service và quy trình migration trong
 2. Tạo IAM OIDC provider cho `https://token.actions.githubusercontent.com` với
    audience `sts.amazonaws.com`. Tạo role riêng cho mỗi environment. Dùng
    `sts:AssumeRoleWithWebIdentity` và giới hạn các claim `aud` và `sub`.
-   `sub` có dạng `repo:OWNER/REPO:environment:staging`. Dùng tên environment
-   tương ứng cho role build và production.
+   Repo `Zengggggg/ai-study-roadmap` tạo sau ngày 15/07/2026 nên `sub` mặc định
+   có cả ID chủ sở hữu và ID repo. Dùng
+   `repo:Zengggggg@145956611/ai-study-roadmap@1481620157:environment:staging`
+   cho role staging và thay hậu tố bằng `build` hoặc `production` cho role tương ứng.
    [GitHub OIDC cho AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 3. Trong **Settings → Secrets and variables → Actions**, khai báo các biến
    bên dưới. Role OIDC cung cấp thông tin xác thực tạm thời cho job. Dùng
