@@ -3,6 +3,33 @@ from pathlib import Path
 
 import ecs_release as release
 import pytest
+from staging_dependencies import dependencies_template
+from staging_workloads import workload_template
+
+
+def test_environment_templates_keep_production_qdrant_credentials_in_ecs_secrets():
+    template = workload_template()
+    assert template["Parameters"]["AppEnvironment"]["Default"] == "staging"
+    for logical_name in ("KnowledgeApiTask", "KnowledgeWorkerTask"):
+        container = template["Resources"][logical_name]["Properties"]["ContainerDefinitions"][0]
+        environment = {item["Name"]: item["Value"] for item in container["Environment"]}
+        assert environment["QDRANT_URL"]["Fn::If"][2] == "http://qdrant:6333"
+        assert environment["QDRANT_COLLECTION"] == {"Ref": "QdrantCollection"}
+        assert "QDRANT_API_KEY" not in environment
+        binding = container["Secrets"][-1]["Fn::If"]
+        assert binding == [
+            "UseQdrantCloud",
+            {"Name": "QDRANT_API_KEY", "ValueFrom": {"Fn::Sub": "${QdrantSecretArn}:QDRANT_API_KEY::"}},
+            {"Ref": "AWS::NoValue"},
+        ]
+
+    dependencies = dependencies_template("production", include_qdrant=False)["Resources"]
+    service = dependencies["DataService"]["Properties"]
+    assert service["ServiceName"] == "production-dependencies"
+    assert {alias["DiscoveryName"] for alias in service["ServiceConnectConfiguration"]["Services"]} == {
+        "rabbitmq", "redis"
+    }
+    assert "QdrantIngress" not in dependencies
 
 
 def test_aws_passes_payload_as_a_json_file(monkeypatch):

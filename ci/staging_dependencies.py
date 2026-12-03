@@ -69,7 +69,9 @@ def container(name, image, port, memory, **options):
     }
 
 
-def dependencies_template():
+def dependencies_template(environment="staging", *, include_qdrant=True):
+    if environment not in {"staging", "production"}:
+        raise ValueError("Use staging or production for the dependency environment.")
     subnet = ref("DataSubnetId")
     data_volume = {"Fn::If": ["CreateDataVolume", ref("DataVolume"), ref("ExistingDataVolumeId")]}
     resources = {
@@ -92,7 +94,10 @@ def dependencies_template():
             "Collect RabbitMQ, Redis and Qdrant logs.",
         ),
     }
-    for name, port in {"RabbitMq": 5672, "Redis": 6379, "Qdrant": 6333}.items():
+    ingress_ports = {"RabbitMq": 5672, "Redis": 6379}
+    if include_qdrant:
+        ingress_ports["Qdrant"] = 6333
+    for name, port in ingress_ports.items():
         resources[f"{name}Ingress"] = resource(
             "AWS::EC2::SecurityGroupIngress",
             {
@@ -135,7 +140,10 @@ def dependencies_template():
             "InstanceType": ref("InstanceType"),
             "MetadataOptions": {"HttpTokens": "required", "HttpPutResponseHopLimit": 1},
             "IamInstanceProfile": {"Arn": attribute("InstanceProfile", "Arn")},
-            "UserData": {"Fn::Base64": {"Fn::Sub": [DATA_HOST_BOOTSTRAP, {"VolumeId": data_volume}]}},
+            "UserData": {"Fn::Base64": {"Fn::Sub": [
+                DATA_HOST_BOOTSTRAP.replace('"staging-data"', f'"{environment}-data"'),
+                {"VolumeId": data_volume},
+            ]}},
             "BlockDeviceMappings": [{
                 "DeviceName": "/dev/xvda",
                 "Ebs": {"DeleteOnTermination": True, "Encrypted": True, "VolumeType": "gp3"},
@@ -230,23 +238,25 @@ def dependencies_template():
             "NetworkMode": "awsvpc",
             "RequiresCompatibilities": ["EC2"],
             "ExecutionRoleArn": attribute("ExecutionRole", "Arn"),
-            "ContainerDefinitions": [rabbit, redis, qdrant],
+            "ContainerDefinitions": [rabbit, redis, *([qdrant] if include_qdrant else [])],
             "Volumes": [
                 {"Name": name, "Host": {"SourcePath": f"/var/lib/roadmap-data/{name}"}}
-                for name in ("rabbitmq", "qdrant")
+                for name in (("rabbitmq", "qdrant") if include_qdrant else ("rabbitmq",))
             ],
         },
-        "Run the private staging data dependencies with RabbitMQ and Qdrant backed by EBS.",
+        "Run private data dependencies with persisted storage where needed.",
     )
     resources["DataService"] = resource(
         "AWS::ECS::Service",
         {
-            "ServiceName": "staging-dependencies",
+            "ServiceName": f"{environment}-dependencies",
             "Cluster": ref("ClusterName"),
             "LaunchType": "EC2",
             "DesiredCount": 1,
             "TaskDefinition": ref("DataTask"),
-            "PlacementConstraints": [{"Type": "memberOf", "Expression": "attribute:staging-data == true"}],
+            "PlacementConstraints": [
+                {"Type": "memberOf", "Expression": f"attribute:{environment}-data == true"}
+            ],
             "DeploymentConfiguration": {
                 "DeploymentCircuitBreaker": {"Enable": True, "Rollback": True},
                 "MinimumHealthyPercent": 0,
@@ -261,12 +271,15 @@ def dependencies_template():
                 "Namespace": ref("NamespaceArn"),
                 "Services": [
                     {"PortName": name, "DiscoveryName": name, "ClientAliases": [{"DnsName": name, "Port": port}]}
-                    for name, port in {"rabbitmq": 5672, "redis": 6379, "qdrant": 6333}.items()
+                    for name, port in (
+                        {"rabbitmq": 5672, "redis": 6379, "qdrant": 6333}
+                        if include_qdrant else {"rabbitmq": 5672, "redis": 6379}
+                    ).items()
                 ],
             },
         },
-        "Run one staging task on the block-backed ECS host.",
-        DependsOn=["DataVolumeAttachment", "RabbitMqIngress", "RedisIngress", "QdrantIngress"],
+        "Run one dependency task on the block-backed ECS host.",
+        DependsOn=["DataVolumeAttachment", *(f"{name}Ingress" for name in ingress_ports)],
     )
     return {
         "AWSTemplateFormatVersion": "2010-09-09",

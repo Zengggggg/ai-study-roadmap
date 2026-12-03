@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: GitHub Actions OIDC role scoped to the production ECS release.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [ci/github.md, ci/ecs_release.py]
+Parameters:
+  GitHubOidcRepository:
+    Type: String
+    Default: 'repo:Zengggggg@145956611/ai-study-roadmap@1481620157'
+    AllowedPattern: 'repo:[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+'
+  ClusterName:
+    Type: String
+    Default: ai-study-roadmap-production
+    AllowedPattern: '[A-Za-z0-9_-]+'
+  WorkloadRoleArns:
+    Type: CommaDelimitedList
+    AllowedPattern: 'arn:[a-z-]+:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+'
+Resources:
+  ProductionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let the protected production environment roll out the verified ECS release.
+        must:
+          - Require the specific GitHub repository and production environment in the OIDC subject.
+          - Limit task and service actions to production.
+          - Pass only the production execution and workload roles to ECS tasks.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': !Sub '${GitHubOidcRepository}:environment:production'
+      Policies:
+        - PolicyName: RollOutProductionRelease
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecs:DescribeTaskDefinition
+                Resource: '*'
+              - Effect: Allow
+                Action: [ecs:ListTagsForResource, ecs:RegisterTaskDefinition]
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ClusterName}-*:*'
+              - Effect: Allow
+                Action: ecs:TagResource
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ClusterName}-*:*'
+                Condition:
+                  StringEquals:
+                    'ecs:CreateAction': RegisterTaskDefinition
+              - Effect: Allow
+                Action: ecs:RunTask
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ClusterName}-*-migration:*'
+                Condition:
+                  ArnEquals:
+                    'ecs:cluster': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ClusterName}'
+              - Effect: Allow
+                Action: ecs:DescribeTasks
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task/${ClusterName}/*'
+              - Effect: Allow
+                Action: ecs:DescribeServices
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/${ClusterName}/*'
+              - Effect: Allow
+                Action: ecs:UpdateService
+                Resource: !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/${ClusterName}/*'
+                Condition:
+                  ArnLike:
+                    'ecs:task-definition': !Sub 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/${ClusterName}-*:*'
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !Ref WorkloadRoleArns
+                Condition:
+                  StringEquals:
+                    'iam:PassedToService': ecs-tasks.amazonaws.com
+Outputs:
+  ProductionRoleArn:
+    Value: !GetAtt ProductionRole.Arn

@@ -1,11 +1,15 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Application database credentials and a one-off ECS bootstrap task for staging PostgreSQL.
+Description: Per-service PostgreSQL credentials and an ECS task to bootstrap the selected application databases.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
   com.aws.cloudformation.Context:
     ref: [ci/github.md, services/README.md]
 Parameters:
+  DatabaseNamePrefix:
+    Type: String
+    Default: roadmap_staging
+    AllowedPattern: '[a-z][a-z0-9_]{0,30}'
   DatabaseEndpoint:
     Type: String
     AllowedPattern: '[a-z0-9.-]+'
@@ -46,7 +50,7 @@ Resources:
           Name: !Sub '${AWS::StackName}/${Service}/database-url'
           SecretString:
             Fn::Sub:
-              - 'postgresql+psycopg://roadmap_staging_${Service}:{{resolve:secretsmanager:${OwnerPassword}:SecretString:password}}@${DatabaseEndpoint}:5432/roadmap_staging_${Service}?sslmode=require'
+              - 'postgresql+psycopg://${DatabaseNamePrefix}_${Service}:{{resolve:secretsmanager:${OwnerPassword}:SecretString:password}}@${DatabaseEndpoint}:5432/${DatabaseNamePrefix}_${Service}?sslmode=require'
               - OwnerPassword:
                   Ref:
                     Fn::Sub: 'Password${Service}'
@@ -100,9 +104,9 @@ Resources:
     Type: AWS::ECS::TaskDefinition
     Metadata:
       com.aws.cloudformation.Context:
-        why: Create dedicated staging databases and verify each owner's login over TLS.
+        why: Create dedicated service databases and verify each owner's login over TLS.
         must:
-          - Touch only the application databases and roles with the roadmap_staging prefix.
+          - Touch only the application databases and roles with the configured prefix.
           - Do not log SQL passwords or grant admin access to any application role.
     Properties:
       Family: !Sub '${AWS::StackName}-bootstrap'
@@ -123,7 +127,7 @@ Resources:
             - |
               wget -q -O "$PGSSLROOTCERT" "$RDS_CA_BUNDLE_URL"
               for service in identity conversation agent ticket booking knowledge; do
-                login="roadmap_staging_$service"
+                login="${DATABASE_NAME_PREFIX}_$service"
                 password_key="$(printf '%s' "$service" | tr '[:lower:]' '[:upper:]')_DB_PASSWORD"
                 password="$(printenv "$password_key")"
                 psql -X -w -v ON_ERROR_STOP=1 -d postgres -v "login=$login" <<'SQL'
@@ -140,6 +144,8 @@ Resources:
                   psql -X -w -v ON_ERROR_STOP=1 -d "$login" -Atc 'SELECT current_database()'
               done
           Environment:
+            - Name: DATABASE_NAME_PREFIX
+              Value: !Ref DatabaseNamePrefix
             - Name: PGHOST
               Value: !Ref DatabaseEndpoint
             - Name: PGPORT

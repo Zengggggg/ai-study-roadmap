@@ -1,0 +1,44 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Production Secrets Manager entries for Qdrant Cloud and Google OAuth.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [ci/github.md]
+Parameters:
+  EnvironmentPrefix:
+    Type: String
+    Default: ai-study-roadmap-production
+    AllowedPattern: '[a-z0-9-]+'
+Resources:
+  QdrantSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allow production Knowledge tasks to load a dedicated database API key.
+        must: [Enter and rotate the real key in Secrets Manager.]
+    Properties:
+      Name: !Sub '${EnvironmentPrefix}/qdrant-cloud'
+      SecretString: '{"QDRANT_API_KEY":""}'
+  GoogleOAuthSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Store Google OAuth credentials and the Calendar token encryption key for production.
+        must: [Enter real OAuth credentials in Secrets Manager.]
+    Properties:
+      Name: !Sub '${EnvironmentPrefix}/google-oauth'
+      GenerateSecretString:
+        SecretStringTemplate: '{"GOOGLE_OAUTH_CLIENT_ID":"","GOOGLE_OAUTH_CLIENT_SECRET":""}'
+        GenerateStringKey: BootstrapMarker
+        PasswordLength: 40
+        ExcludePunctuation: true
+Outputs:
+  QdrantSecretArn:
+    Value: !Ref QdrantSecret
+  GoogleOAuthSecretArn:
+    Value: !Ref GoogleOAuthSecret
